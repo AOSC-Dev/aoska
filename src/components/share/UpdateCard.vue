@@ -4,7 +4,7 @@
       <div class="title">{{ title }}</div>
       <p class="status">{{ detail }}</p>
       <progress v-if="checking" aria-label="正在检查更新" />
-      <p v-if="!checking && !error && !recent" class="greeting">{{ securityClassificationAvailable ? '更新前请保存工作。' : '安全更新分类暂不可用。' }}</p>
+      <p v-if="!checking && !error && !recent" class="greeting">{{ classificationHint }}</p>
       <p class="greeting">{{ checkedAt ? `上次由 aoska 检查：${formatActivityDate(checkedAt, now)}` : '尚未通过 aoska 检查更新' }}</p>
       <button class="button" type="button" :disabled="buttonDisabled" @click="act">{{ button }}</button>
     </div>
@@ -14,7 +14,28 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { updateActivity, formatActivityDate, isStale, activityPresentation } from '../../utils/updateActivity';
-const props = withDefaults(defineProps<{ update?: number; updateSecurity?: number; securityClassificationAvailable?: boolean; isLoading?: boolean; error?: string; disabled?: boolean; lastCheckedAt?: string; stale?: boolean; canRefresh?: boolean; canUpdate?: boolean }>(), { update: 0, updateSecurity: 0, securityClassificationAvailable: true, canRefresh: true, canUpdate: true });
+const props = withDefaults(defineProps<{
+  update?: number;
+  updateImportant?: number;
+  updateSecurity?: number;
+  importantClassificationAvailable?: boolean;
+  securityClassificationAvailable?: boolean;
+  isLoading?: boolean;
+  error?: string;
+  disabled?: boolean;
+  lastCheckedAt?: string;
+  stale?: boolean;
+  canRefresh?: boolean;
+  canUpdate?: boolean;
+}>(), {
+  update: 0,
+  updateImportant: 0,
+  updateSecurity: 0,
+  importantClassificationAvailable: false,
+  securityClassificationAvailable: true,
+  canRefresh: true,
+  canUpdate: true,
+});
 const emit = defineEmits<{ action: [intent?: 'refresh' | 'update' | 'retry'] }>();
 const activity = ref(updateActivity.get());
 const stop = updateActivity.subscribe(() => { activity.value = updateActivity.get(); });
@@ -28,7 +49,8 @@ const presentation = computed(() => activityPresentation({
   activity: activity.value,
   loading: props.isLoading,
   error: props.error,
-  security: props.updateSecurity,
+  important: props.importantClassificationAvailable ? props.updateImportant : 0,
+  security: props.securityClassificationAvailable ? props.updateSecurity : 0,
   updates: props.update,
   stale: outdated.value,
 }));
@@ -43,8 +65,24 @@ const title = computed(() => {
     case 'failed': return '操作未完成';
     case 'loading': return '正在读取更新状态';
     case 'security': return '有可用的安全补丁！';
+    case 'important': return '有重要更新！';
     default: return props.update ? '有软件包更新！' : '一切如常！';
   }
+});
+const classificationHint = computed(() => {
+  if (!props.importantClassificationAvailable) return '重要更新分类暂不可用。';
+  if (!props.securityClassificationAvailable) return '安全更新分类暂不可用。';
+  return '更新前请保存工作。';
+});
+const updateCounts = computed(() => {
+  if (!props.importantClassificationAvailable) {
+    const security = props.securityClassificationAvailable && props.updateSecurity
+      ? `，其中 ${props.updateSecurity} 个已确认为安全更新` : '';
+    return `${props.update} 个可用软件包更新${security}`;
+  }
+  const security = props.securityClassificationAvailable && props.updateSecurity
+    ? `（含 ${props.updateSecurity} 个安全更新）` : '';
+  return `${props.updateImportant} 个重要更新${security}，另有 ${props.update} 个普通更新`;
 });
 const detail = computed(() => {
   switch (presentation.value.state) {
@@ -57,9 +95,10 @@ const detail = computed(() => {
     case 'completed': return `包管理操作已完成（${formatActivityDate(recent.value!.finishedAt!, now.value)}）。`;
     case 'failed': return recent.value?.message ?? '请查看操作日志。';
     case 'loading': return '正在读取软件包状态…';
-    case 'security': return `${props.updateSecurity} 个安全更新，另有 ${props.update} 个常规更新`;
+    case 'security':
+    case 'important': return updateCounts.value;
     default: {
-      const counts = props.update ? `${props.update} 个可用软件包更新` : '当前软件包索引中没有可用更新。';
+      const counts = props.update || props.updateImportant ? updateCounts.value : '当前软件包索引中没有可用更新。';
       return counts + (outdated.value ? ' 建议重新检查更新。' : '');
     }
   }
@@ -67,7 +106,7 @@ const detail = computed(() => {
 const refreshFailed = computed(() => recent.value?.state === 'failed' && recent.value.operation === 'refresh');
 const intent = computed<'refresh' | 'update' | 'retry'>(() => {
   if (props.error) return 'retry';
-  if (refreshFailed.value || outdated.value || (!props.update && !props.updateSecurity)) return 'refresh';
+  if (refreshFailed.value || outdated.value || (!props.update && !props.updateImportant && !props.updateSecurity)) return 'refresh';
   return 'update';
 });
 const button = computed(() => {

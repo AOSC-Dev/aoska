@@ -135,8 +135,15 @@ impl AmoBackend {
     }
 
     pub async fn list_updates(&self) -> Result<PmPackageList> {
+        let transaction = self.updates_transaction().await?;
+        let packages = updates_from_transaction(&transaction);
+        let tum = tum_from_transaction(&transaction, &packages);
         Ok(PmPackageList {
-            packages: updates_from_transaction(&self.updates_transaction().await?),
+            packages,
+            tum_classification_available: Some(
+                !tum.is_empty() && !tum.iter().any(|topic| topic.unresolved),
+            ),
+            tum: Some(tum),
         })
     }
 
@@ -147,26 +154,7 @@ impl AmoBackend {
     pub async fn tum_updates(&self) -> Result<Vec<TumUpdateInfo>> {
         let transaction = self.updates_transaction().await?;
         let updates = updates_from_transaction(&transaction);
-        Ok(transaction
-            .tum
-            .iter()
-            .map(|topic| {
-                let names = topic_packages(topic, &transaction.tum);
-                let package_names: Vec<_> = updates
-                    .iter()
-                    .filter(|pkg| names.contains(pkg.name.split(':').next().unwrap_or(&pkg.name)))
-                    .map(|pkg| pkg.name.clone())
-                    .collect();
-                TumUpdateInfo {
-                    manifest_name: topic.id.clone(),
-                    name: topic.name.clone(),
-                    is_security: topic.security,
-                    package_count: package_names.len(),
-                    package_names,
-                    caution: topic.caution.clone(),
-                }
-            })
-            .collect())
+        Ok(tum_from_transaction(&transaction, &updates))
     }
 
     pub async fn package_state(&self, packages: &[String]) -> Result<PmPackageList> {
@@ -194,7 +182,11 @@ impl AmoBackend {
             };
             states.push(package_from_search(name, &results));
         }
-        Ok(PmPackageList { packages: states })
+        Ok(PmPackageList {
+            packages: states,
+            tum: None,
+            tum_classification_available: None,
+        })
     }
 
     pub async fn plan(&self, operation: &str, packages: &[String]) -> Result<PmPlan> {
@@ -388,25 +380,36 @@ fn package_from_search(name: &str, results: &[SearchResult]) -> PmPackage {
         download_size: None,
         architecture: None,
         is_security: false,
+        is_important: false,
     }
 }
 
-fn topic_packages(topic: &TumEntry, topics: &[TumEntry]) -> BTreeSet<String> {
+fn topic_packages(topic: &TumEntry, topics: &[TumEntry]) -> (BTreeSet<String>, bool) {
     let mut packages: BTreeSet<_> = topic.packages.iter().cloned().collect();
+    let mut unresolved = false;
     for id in &topic.topics {
         if let Some(child) = topics.iter().find(|entry| &entry.id == id) {
             packages.extend(child.packages.iter().cloned());
+        } else {
+            // amo 0.6.1 can return cumulative IDs after oma-tum removes the
+            // constituent entries, so their package membership is unavailable.
+            unresolved = true;
         }
     }
-    packages
+    (packages, unresolved)
 }
 
 fn updates_from_transaction(transaction: &Transaction) -> Vec<PmPackage> {
+    let important: BTreeSet<_> = transaction
+        .tum
+        .iter()
+        .flat_map(|topic| topic_packages(topic, &transaction.tum).0)
+        .collect();
     let security: BTreeSet<_> = transaction
         .tum
         .iter()
         .filter(|topic| topic.security)
-        .flat_map(|topic| topic_packages(topic, &transaction.tum))
+        .flat_map(|topic| topic_packages(topic, &transaction.tum).0)
         .collect();
     transaction
         .install
@@ -428,18 +431,48 @@ fn updates_from_transaction(transaction: &Transaction) -> Vec<PmPackage> {
             installed_size: pkg.old_size,
             download_size: Some(pkg.download_size),
             architecture: Some(pkg.arch.clone()),
-            is_security: security.contains(&pkg.name_without_arch),
+            is_security: security.contains(&pkg.name) || security.contains(&pkg.name_without_arch),
+            is_important: important.contains(&pkg.name)
+                || important.contains(&pkg.name_without_arch),
+        })
+        .collect()
+}
+
+fn tum_from_transaction(transaction: &Transaction, updates: &[PmPackage]) -> Vec<TumUpdateInfo> {
+    transaction
+        .tum
+        .iter()
+        .map(|topic| {
+            let (names, unresolved) = topic_packages(topic, &transaction.tum);
+            let package_names: Vec<_> = updates
+                .iter()
+                .filter(|pkg| names.contains(&pkg.name) || names.contains(&pkg.display_name))
+                .map(|pkg| pkg.name.clone())
+                .collect();
+            TumUpdateInfo {
+                manifest_name: topic.id.clone(),
+                name: topic.name.clone(),
+                is_security: topic.security,
+                package_count: package_names.len(),
+                unresolved: unresolved || package_names.is_empty(),
+                package_names,
+                caution: topic.caution.clone(),
+            }
         })
         .collect()
 }
 
 fn summary_from_transaction(transaction: &Transaction) -> PmUpdateSummary {
     let packages = updates_from_transaction(transaction);
-    let available = !transaction.tum.is_empty();
+    // amo returns an empty TUM list both for no matches and for load failures.
+    let tum = tum_from_transaction(transaction, &packages);
+    let available = !tum.is_empty() && !tum.iter().any(|topic| topic.unresolved);
     PmUpdateSummary {
         total: packages.len(),
         security: available.then(|| packages.iter().filter(|pkg| pkg.is_security).count()),
         security_classification_available: available,
+        important: available.then(|| packages.iter().filter(|pkg| pkg.is_important).count()),
+        important_classification_available: available,
         system: 0,
         software: packages.len(),
         stale: false,
@@ -599,9 +632,12 @@ mod tests {
         assert_eq!(packages.len(), 1);
         assert_eq!(packages[0].name, "firefox:amd64");
         assert!(packages[0].is_security);
+        assert!(packages[0].is_important);
         let summary = summary_from_transaction(&tx);
         assert_eq!(summary.total, 1);
         assert_eq!(summary.security, Some(1));
+        assert_eq!(summary.important, Some(1));
+        assert!(summary.important_classification_available);
         assert_eq!(summary.software, 1);
     }
 
@@ -612,6 +648,94 @@ mod tests {
         let summary = summary_from_transaction(&tx);
         assert_eq!(summary.security, None);
         assert!(!summary.security_classification_available);
+        assert_eq!(summary.important, None);
+        assert!(!summary.important_classification_available);
+    }
+
+    #[test]
+    fn non_security_topics_are_important_and_counts_preserve_multiarch_package_keys() {
+        let mut json = transaction_json();
+        let mut arm = json["install"][0].clone();
+        arm["name"] = "firefox:arm64".into();
+        arm["arch"] = "arm64".into();
+        let mut ordinary = json["install"][0].clone();
+        ordinary["name"] = "vlc:amd64".into();
+        ordinary["name_without_arch"] = "vlc".into();
+        json["install"]
+            .as_array_mut()
+            .unwrap()
+            .extend([arm, ordinary]);
+        json["tum"] = serde_json::json!([
+            {"id":"browser","security":false,"name":{"default":"Browser transition"},"packages":["firefox"],"topics":[],"caution":{"default":"Restart the browser"}},
+            {"id":"all-browser","security":false,"name":{"default":"Cumulative transition"},"packages":[],"topics":["browser"],"caution":null},
+            {"id":"arm-security","security":true,"name":{"default":"ARM security"},"packages":["firefox:arm64"],"topics":[],"caution":null}
+        ]);
+        let tx: Transaction = serde_json::from_value(json).unwrap();
+        let packages = updates_from_transaction(&tx);
+        assert_eq!(packages.len(), 3);
+        assert!(packages[0].is_important);
+        assert!(!packages[0].is_security);
+        assert!(packages[1].is_important && packages[1].is_security);
+        assert!(!packages[2].is_important && !packages[2].is_security);
+        let summary = summary_from_transaction(&tx);
+        assert_eq!(summary.total, 3);
+        assert_eq!(summary.important, Some(2));
+        assert_eq!(summary.security, Some(1));
+        let topics = tum_from_transaction(&tx, &packages);
+        assert_eq!(topics[0].package_names, ["firefox:amd64", "firefox:arm64"]);
+        assert_eq!(topics[1].package_count, 2);
+        assert_eq!(topics[2].package_names, ["firefox:arm64"]);
+        assert_eq!(
+            topics[0].caution.as_ref().unwrap()["default"],
+            "Restart the browser"
+        );
+    }
+
+    #[test]
+    fn absent_or_unmatched_tum_is_unknown() {
+        let mut json = transaction_json();
+        json.as_object_mut().unwrap().remove("tum");
+        let tx: Transaction = serde_json::from_value(json).unwrap();
+        assert_eq!(summary_from_transaction(&tx).important, None);
+
+        let mut tx = transaction();
+        tx.tum[0].packages = vec!["uninstalled-package".into()];
+        let packages = updates_from_transaction(&tx);
+        let topics = tum_from_transaction(&tx, &packages);
+        assert_eq!(topics.len(), 2);
+        assert!(topics.iter().all(|topic| topic.unresolved));
+        assert!(!summary_from_transaction(&tx).important_classification_available);
+        assert_eq!(summary_from_transaction(&tx).important, None);
+        assert_eq!(summary_from_transaction(&tx).security, None);
+    }
+
+    #[test]
+    fn cumulative_topics_with_missing_members_remain_visible_and_unclassified() {
+        // oma-tum removes constituent topics after building a cumulative entry.
+        let mut tx = transaction();
+        tx.tum.remove(0);
+        let packages = updates_from_transaction(&tx);
+        let topics = tum_from_transaction(&tx, &packages);
+        assert_eq!(topics.len(), 1);
+        assert_eq!(topics[0].manifest_name, "all-security");
+        assert!(topics[0].is_security && topics[0].unresolved);
+        assert!(topics[0].package_names.is_empty());
+        assert_eq!(summary_from_transaction(&tx).important, None);
+        assert_eq!(summary_from_transaction(&tx).security, None);
+
+        // Partial data must not turn a known subset into the complete update.
+        let mut tx = transaction();
+        tx.tum[1].topics.push("missing-topic".into());
+        let packages = updates_from_transaction(&tx);
+        assert!(packages[0].is_important);
+        let topics = tum_from_transaction(&tx, &packages);
+        assert!(!topics[0].unresolved);
+        assert!(topics[1].unresolved);
+        assert_eq!(topics[1].package_names, ["firefox:amd64"]);
+        assert!(!summary_from_transaction(&tx).important_classification_available);
+        let json = serde_json::to_value(&topics).unwrap();
+        assert!(json[0].get("unresolved").is_none());
+        assert_eq!(json[1]["unresolved"], true);
     }
 
     #[test]
@@ -848,7 +972,16 @@ mod tests {
                 .iter()
                 .any(|cap| cap.contains("cancel") || cap == "query.installed.v1"));
             let (summary, updates) = tokio::join!(backend.update_summary(), backend.list_updates());
-            assert_eq!(summary.unwrap().total, updates.unwrap().packages.len());
+            let updates = updates.unwrap();
+            assert_eq!(summary.unwrap().total, updates.packages.len());
+            assert_eq!(updates.tum_classification_available, Some(true));
+            assert_eq!(
+                updates.tum.as_ref().unwrap()[0].package_names,
+                ["firefox:amd64"]
+            );
+            let wire = serde_json::to_value(&updates).unwrap();
+            assert_eq!(wire["packages"][0]["isImportant"], true);
+            assert_eq!(wire["tumClassificationAvailable"], true);
             assert_eq!(*busy_reads.lock().unwrap(), 0);
             assert_eq!(
                 backend.tum_updates().await.unwrap()[0].package_names,

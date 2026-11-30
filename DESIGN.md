@@ -46,7 +46,9 @@
 - Current core delivery:
   - The installed tab contains repository-managed applications present in the ASMR catalog, with an explicit catalog scope and independent loading errors.
   - Installed state comes from amo; desktop launchability comes from registered Desktop Entries. Optional `desktop_id` metadata selects nonstandard entry IDs. Launch runs with user privileges through GIO.
-  - Show package updates without inventing a system/application classification. Security data stays unknown when unavailable.
+  - Updates show TUM important topics first, with their notices and package groups, followed by ordinary packages. Security updates are a subset of TUM important updates.
+  - Counts use unique upgradable package keys. Each topic and each section can request a preview for its explicit package selection. Global update-all requests a full upgrade.
+  - An empty or unusable TUM response leaves unmatched packages unclassified. The interface states this and continues to allow updates.
   - Save only successful refresh/update times observed by aoska. Labels refer to checks or updates made through aoska, including a 14-day reminder; they do not claim a system-wide history.
   - Running, completed, failed, and unknown observation states stay distinct. Retry actions preserve their meaning: checking again never silently starts a full upgrade.
 - Non-goals:

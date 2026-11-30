@@ -100,11 +100,17 @@ pub struct PmPackage {
     pub download_size: Option<u64>,
     pub architecture: Option<String>,
     pub is_security: bool,
+    pub is_important: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PmPackageList {
     pub packages: Vec<PmPackage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tum: Option<Vec<TumUpdateInfo>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tum_classification_available: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -113,6 +119,8 @@ pub struct PmUpdateSummary {
     pub total: usize,
     pub security: Option<usize>,
     pub security_classification_available: bool,
+    pub important: Option<usize>,
+    pub important_classification_available: bool,
     pub system: usize,
     pub software: usize,
     pub stale: bool,
@@ -172,6 +180,8 @@ pub struct TumUpdateInfo {
     pub is_security: bool,
     pub package_count: usize,
     pub package_names: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unresolved: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caution: Option<BTreeMap<String, String>>,
 }

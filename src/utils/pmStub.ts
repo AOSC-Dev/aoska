@@ -255,6 +255,8 @@ export function createStubPackageManager({
       const system = updates.filter((pkg) => pkg.isSystem).length;
       return {
         total: updates.length,
+        important: updates.filter(pkg => pkg.isImportant || pkg.isSecurity).length,
+        importantClassificationAvailable: true,
         security,
         securityClassificationAvailable: true,
         system,
@@ -265,7 +267,11 @@ export function createStubPackageManager({
     },
 
     async listUpdates(): Promise<PmPackageList> {
-      return { packages: clone(sortedPackages(stubPackages.filter((pkg) => pkg.upgradable))) };
+      return {
+        packages: clone(sortedPackages(stubPackages.filter((pkg) => pkg.upgradable))),
+        tum: await this.tumUpdates() ?? [],
+        tumClassificationAvailable: true,
+      };
     },
 
     async listCatalogInstalled(): Promise<PmPackageList> {

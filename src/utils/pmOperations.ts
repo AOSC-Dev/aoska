@@ -31,7 +31,11 @@ export async function loadPackageInventory(pm: PackageManagerClient) {
     loadInstalledApps(pm, installedScope),
     supports('storage.summary.v1') ? pm.storageSummary() : null,
   ]);
-  return { capabilities, summary, updates: updates.packages, installedScope, ...inventory, storage };
+  return {
+    capabilities, summary, updates: updates.packages,
+    tum: updates.tum ?? [], tumClassificationAvailable: updates.tumClassificationAvailable ?? false,
+    installedScope, ...inventory, storage,
+  };
 }
 
 interface OperationObserver {

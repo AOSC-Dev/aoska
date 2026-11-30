@@ -11,7 +11,9 @@
       :is-loading="loading"
       :error="updateError"
       :update="update"
+      :update-important="updateImportant"
       :update-security="updateSecurity"
+      :important-classification-available="importantClassificationAvailable"
       :security-classification-available="securityClassificationAvailable"
       @action="router.push('/updates')"
     />
@@ -135,16 +137,20 @@ async function activateBanner({ target }: CatalogBanner) {
 
 const loading = ref(true);
 const update = ref(0);
+const updateImportant = ref(0);
 const updateSecurity = ref(0);
-const securityClassificationAvailable = ref(true);
+const importantClassificationAvailable = ref(false);
+const securityClassificationAvailable = ref(false);
 const updateError = ref('');
 
 onBeforeMount(async () => {
   try {
     const summary = await getPackageManager().updateSummary();
+    importantClassificationAvailable.value = summary.importantClassificationAvailable === true && summary.important != null;
+    updateImportant.value = importantClassificationAvailable.value ? summary.important! : 0;
     securityClassificationAvailable.value = summary.securityClassificationAvailable;
     updateSecurity.value = summary.security ?? 0;
-    update.value = Math.max(0, summary.total - updateSecurity.value);
+    update.value = Math.max(0, summary.total - updateImportant.value);
   } catch (cause) {
     updateError.value = String(cause);
   } finally {
@@ -163,7 +169,7 @@ onBeforeMount(async () => {
 }
 
 .update {
-  height: 200px;
+  min-height: 200px;
 }
 
 .update, .tip-content {

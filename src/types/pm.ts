@@ -40,12 +40,15 @@ export interface PmPackageRecord {
   source?: string;
   homepage?: string;
   isSecurity?: boolean;
+  isImportant?: boolean;
   isSystem?: boolean;
   requiresManualAction?: boolean;
 }
 
 export interface PmPackageList {
   packages: PmPackageRecord[];
+  tum?: PmTumUpdateInfo[];
+  tumClassificationAvailable?: boolean;
   raw?: unknown;
 }
 
@@ -56,6 +59,8 @@ export interface PmPackageState extends PmPackageRecord {
 
 export interface PmUpdateSummary {
   total: number;
+  important?: number | null;
+  importantClassificationAvailable?: boolean;
   security: number | null;
   securityClassificationAvailable: boolean;
   system: number;
@@ -66,6 +71,7 @@ export interface PmUpdateSummary {
 }
 
 export interface PmTumUpdateInfo {
+  unresolved?: boolean;
   manifest_name: string;
   name: Record<string, string>;
   is_security: boolean;

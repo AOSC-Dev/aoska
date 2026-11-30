@@ -90,6 +90,7 @@ function normalizePackage(raw: RawRecord, defaults: Partial<PmPackageRecord>): P
     source: optionalStringField(raw, ['source'], defaults.source),
     homepage: optionalStringField(raw, ['homepage'], defaults.homepage),
     isSecurity: boolField(raw, ['is_security', 'isSecurity'], defaults.isSecurity),
+    isImportant: boolField(raw, ['is_important', 'isImportant'], defaults.isImportant),
     isSystem: boolField(raw, ['is_system', 'isSystem'], defaults.isSystem),
     requiresManualAction: boolField(raw, ['requires_manual_action', 'requiresManualAction'], defaults.requiresManualAction),
   };
@@ -100,6 +101,19 @@ function normalizeList(raw: unknown, defaults: Partial<PmPackageRecord>): PmPack
     packages: packageArray(raw).map((pkg) => normalizePackage(pkg, defaults)),
     raw,
   };
+}
+
+function tumEntries(value: unknown): PmTumUpdateInfo[] | undefined {
+  if (!Array.isArray(value) || !value.every(entry =>
+    isRecord(entry) && typeof entry.manifest_name === 'string' &&
+    typeof entry.is_security === 'boolean' && isRecord(entry.name) &&
+    (entry.unresolved === undefined || typeof entry.unresolved === 'boolean') &&
+    Object.values(entry.name).every(text => typeof text === 'string') &&
+    Array.isArray(entry.package_names) && entry.package_names.every(name => typeof name === 'string') &&
+    (entry.caution === undefined || entry.caution === null ||
+      (isRecord(entry.caution) && Object.values(entry.caution).every(text => typeof text === 'string')))
+  )) return undefined;
+  return value as PmTumUpdateInfo[];
 }
 
 function actionForPackage(pkg: PmPackageRecord): PmPackageState['action'] {
@@ -152,6 +166,8 @@ export function createTauriPackageManager(invokeCommand: InvokeFunction): Packag
       const result = await invokeCommand<RawRecord>('pm_update_summary');
       return {
         total: numberField(result, ['total']) ?? 0,
+        important: numberField(result, ['important']) ?? null,
+        importantClassificationAvailable: boolField(result, ['important_classification_available', 'importantClassificationAvailable']),
         security: numberField(result, ['security']) ?? null,
         securityClassificationAvailable: boolField(result, ['security_classification_available', 'securityClassificationAvailable']),
         system: numberField(result, ['system']) ?? 0,
@@ -163,7 +179,13 @@ export function createTauriPackageManager(invokeCommand: InvokeFunction): Packag
 
     async listUpdates(): Promise<PmPackageList> {
       const result = await invokeCommand<unknown>('pm_list_updates');
-      return normalizeList(result, { installed: true, upgradable: true });
+      const tum = isRecord(result) ? tumEntries(result.tum) : undefined;
+      return {
+        ...normalizeList(result, { installed: true, upgradable: true }),
+        tum: tum ?? [],
+        tumClassificationAvailable: tum !== undefined && isRecord(result) &&
+          boolField(result, ['tumClassificationAvailable', 'tum_classification_available']),
+      };
     },
 
     async listCatalogInstalled(): Promise<PmPackageList> {

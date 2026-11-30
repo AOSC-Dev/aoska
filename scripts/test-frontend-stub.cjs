@@ -340,6 +340,7 @@ async function runTests(suite = 'core') {
     if (suite !== 'activity') {
       await runFrontendTests(outDir);
       await require('./test-asmr.cjs').runCatalogTests(outDir);
+      await require('./test-tum.cjs').runTumTests(outDir);
     }
     await require('./test-update-activity.cjs').runUpdateActivityTests(outDir);
   } finally {
