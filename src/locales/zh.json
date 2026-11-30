@@ -55,7 +55,18 @@
     "noUpdates": "暂无可用更新。",
     "noInstalled": "没有可由 Aoska 管理的已安装软件。",
     "catalogInstalled": "目录内已安装应用",
-    "catalogScope": "仅显示软件中心目录中的已安装应用"
+    "catalogScope": "仅显示软件中心目录中的已安装应用",
+    "important": "重要更新",
+    "ordinary": "普通更新",
+    "unclassified": "其他更新（分类未确认）",
+    "classificationUnknown": "重要更新分类暂不可用，其他更新的分类尚未确认。",
+    "updateImportant": "更新全部重要更新",
+    "updateOrdinary": "更新全部普通更新",
+    "updateListed": "更新此列表",
+    "updateTopic": "更新此主题",
+    "securityUpdate": "安全更新",
+    "packageCount": "涉及 {count} 个可更新软件包",
+    "unresolvedTopic": "此主题的完整软件包清单暂不可用。请使用页面顶部“更新全部”查看完整事务计划。"
   },
   "appBanner": {
     "install": "安装"

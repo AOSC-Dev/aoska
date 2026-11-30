@@ -11,6 +11,7 @@
     "noEmit": false
   },
   "include": [
+    "src/utils/tumUpdates.ts",
     "src/utils/asmr.ts",
     "src/utils/catalogPreferences.ts",
     "src/types/pm.ts",

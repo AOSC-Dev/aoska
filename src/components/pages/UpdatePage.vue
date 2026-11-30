@@ -3,7 +3,9 @@
     <section class="hero-grid" :class="{ 'without-storage': !storage }">
       <UpdateCard
         class="update-status"
-        :update="Math.max(0, (summary?.total ?? 0) - (summary?.security ?? 0))"
+        :update="summary?.importantClassificationAvailable ? Math.max(0, summary.total - (summary.important ?? 0)) : (summary?.total ?? 0)"
+        :update-important="summary?.important ?? 0"
+        :important-classification-available="summary?.importantClassificationAvailable ?? false"
         :update-security="summary?.security ?? 0"
         :security-classification-available="summary?.securityClassificationAvailable ?? true"
         :is-loading="loading"
@@ -65,10 +67,10 @@
             v-if="activeTab === 'updates'"
             type="button"
             class="primary"
-            :disabled="loading || !!errorMessage || !updateBatch.enabled || operationBusy || !(selectedUpdates.size ? canUpdateSelected : canUpdateAll)"
+            :disabled="loading || !!errorMessage || !updates.length || operationBusy || !canUpdateAll"
             @click="runBatchUpdate"
           >
-            {{ $t(selectedUpdates.size ? 'updates.updateSelected' : 'updates.updateAll') }} ({{ updateBatch.count }})
+            {{ $t('updates.updateAll') }} ({{ updates.length }})
           </button>
           <button
             v-else
@@ -90,18 +92,47 @@
       <div v-else-if="visiblePackages.length === 0" class="list-state">
         {{ activeTab === 'updates' ? $t('updates.noUpdates') : $t('updates.noInstalled') }}
       </div>
+      <div v-else-if="activeTab === 'updates'" class="package-list update-groups">
+        <p v-if="!tumClassificationAvailable" class="classification-notice" role="status">
+          {{ $t('updates.classificationUnknown') }}
+        </p>
+        <section v-if="grouped.important.length || grouped.groups.length" class="important-group" aria-labelledby="important-heading">
+          <header class="group-header">
+            <h2 id="important-heading">{{ $t('updates.important') }}<span v-if="tumClassificationAvailable"> ({{ grouped.important.length }})</span></h2>
+            <button
+              class="primary" type="button" :disabled="operationBusy || !canUpdateSelected || grouped.unresolved || !grouped.important.length"
+              @click="startOperation('update', grouped.important.map(pkg => pkg.name))">{{ $t('updates.updateImportant') }}</button>
+          </header>
+          <UpdateItem
+            v-for="group in grouped.groups" :key="group.topic.manifest_name"
+            :topic="group.topic" :packages="group.packages" :disabled="operationBusy || !canUpdateSelected"
+            @update="startOperation('update', $event)" />
+          <PackageOperationRow
+            v-for="pkg in grouped.ungrouped" :key="pkg.name" :pkg="pkg"
+            :selected="false" :disabled="operationBusy" :selectable="false"
+            :can-update="canUpdateSelected" :can-remove="false" @action="handleRowAction" />
+        </section>
+        <section v-if="grouped.ordinary.length" class="ordinary-group" aria-labelledby="ordinary-heading">
+          <header class="group-header">
+            <h2 id="ordinary-heading">{{ $t(tumClassificationAvailable ? 'updates.ordinary' : 'updates.unclassified') }} ({{ grouped.ordinary.length }})</h2>
+            <button class="primary" type="button" :disabled="operationBusy || !canUpdateSelected" @click="runOrdinaryUpdate">
+              {{ $t(selectedUpdates.size ? 'updates.updateSelected' : (tumClassificationAvailable ? 'updates.updateOrdinary' : 'updates.updateListed')) }}
+              ({{ selectedUpdates.size || grouped.ordinary.length }})
+            </button>
+          </header>
+          <PackageOperationRow
+            v-for="pkg in grouped.ordinary" :key="pkg.name" :pkg="pkg"
+            :selected="selectedUpdates.has(pkg.name)" :disabled="operationBusy"
+            :can-update="canUpdateSelected" :can-remove="false"
+            @toggle="toggleSelection('updates', $event)" @action="handleRowAction" />
+        </section>
+      </div>
       <div v-else class="package-list">
         <PackageOperationRow
-          v-for="pkg in visiblePackages"
-          :key="pkg.name"
-          :pkg="pkg"
-          :selected="activeSelection.has(pkg.name)"
-          :disabled="operationBusy"
-          :can-update="canUpdateSelected"
-          :can-remove="canRemove"
-          @toggle="toggleSelection(activeTab, $event)"
-          @action="handleRowAction"
-        />
+          v-for="pkg in visiblePackages" :key="pkg.name" :pkg="pkg"
+          :selected="activeSelection.has(pkg.name)" :disabled="operationBusy"
+          :can-update="canUpdateSelected" :can-remove="canRemove"
+          @toggle="toggleSelection(activeTab, $event)" @action="handleRowAction" />
       </div>
     </section>
 
@@ -114,11 +145,13 @@ import { computed, onMounted, ref } from 'vue';
 import { launchCatalogApp } from '../../utils/desktopClient';
 import OperationDialog from '../share/OperationDialog.vue';
 import UpdateCard from '../share/UpdateCard.vue';
-import type { PackageOperationKind, PmPackageRecord, PmStorageSummary, PmUpdateSummary, PmCapabilities } from '../../types/pm';
+import type { PackageOperationKind, PmPackageRecord, PmStorageSummary, PmUpdateSummary, PmCapabilities, PmTumUpdateInfo } from '../../types/pm';
 import { getPackageManager } from '../../utils/pmClient';
 import { loadPackageInventory, type InstalledScope } from '../../utils/pmOperations';
 import { usePackageOperation } from '../../utils/usePackageOperation';
 import { batchActionState, selectedPackageNames } from '../../utils/pmSelection';
+import { groupUpdates } from '../../utils/tumUpdates';
+import UpdateItem from './Updates/UpdateItem.vue';
 import PackageOperationRow from './Updates/PackageOperationRow.vue';
 import StorageSummary from './Updates/StorageSummary.vue';
 
@@ -140,6 +173,9 @@ const installedError = ref('');
 const activeTab = ref<ActiveTab>('updates');
 const summary = ref<PmUpdateSummary | null>(null);
 const updates = ref<PmPackageRecord[]>([]);
+const tum = ref<PmTumUpdateInfo[]>([]);
+const tumClassificationAvailable = ref(false);
+const grouped = computed(() => groupUpdates(updates.value, tum.value));
 const installed = ref<PmPackageRecord[]>([]);
 const storage = ref<PmStorageSummary | null>(null);
 const selectedUpdates = ref<Set<string>>(new Set());
@@ -147,7 +183,6 @@ const selectedInstalled = ref<Set<string>>(new Set());
 
 const visiblePackages = computed(() => activeTab.value === 'updates' ? updates.value : installed.value);
 const activeSelection = computed(() => activeTab.value === 'updates' ? selectedUpdates.value : selectedInstalled.value);
-const updateBatch = computed(() => batchActionState('update', updates.value, selectedUpdates.value));
 const removeBatch = computed(() => batchActionState('remove', installed.value, selectedInstalled.value));
 
 onMounted(loadPackageState);
@@ -162,12 +197,14 @@ async function loadPackageState() {
     capabilities.value = inventory.capabilities;
     summary.value = inventory.summary;
     updates.value = inventory.updates;
+    tum.value = inventory.tum;
+    tumClassificationAvailable.value = inventory.tumClassificationAvailable;
     installed.value = inventory.installed;
     installedError.value = inventory.installedError ?? '';
     storage.value = inventory.storage;
     installedScope.value = inventory.installedScope;
     if (inventory.installedScope === 'unavailable') activeTab.value = 'updates';
-    selectedUpdates.value = filterSelection(selectedUpdates.value, updates.value);
+    selectedUpdates.value = filterSelection(selectedUpdates.value, grouped.value.ordinary);
     selectedInstalled.value = filterSelection(selectedInstalled.value, installed.value);
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : String(error);
@@ -201,9 +238,14 @@ async function handleSummaryAction(intent?: 'refresh' | 'update' | 'retry') {
 }
 
 async function runBatchUpdate() {
-  const packages = selectedPackageNames(updates.value, selectedUpdates.value);
-  if (!updateBatch.value.enabled) return;
-  await startOperation('update', packages);
+  if (!updates.value.length) return;
+  await startOperation('update', []);
+}
+
+async function runOrdinaryUpdate() {
+  const selected = selectedPackageNames(grouped.value.ordinary, selectedUpdates.value);
+  const packages = selected.length ? selected : grouped.value.ordinary.map(pkg => pkg.name);
+  if (packages.length) await startOperation('update', packages);
 }
 
 async function runBatchRemove() {
@@ -401,4 +443,10 @@ h1 {
     width: 100%;
   }
 }
+.group-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0 12px; }
+.group-header h2 { font-size: 24px; font-weight: 500; }
+.group-header button { padding: 0 12px; }
+.important-group { display: grid; gap: 12px; }
+.classification-notice { color: var(--color-text-muted); margin-bottom: 12px; }
+.ordinary-group { margin-top: 24px; }
 </style>

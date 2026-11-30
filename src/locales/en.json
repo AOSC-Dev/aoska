@@ -55,7 +55,18 @@
     "noUpdates": "No updates are available.",
     "noInstalled": "No Aoska-manageable installed apps.",
     "catalogInstalled": "Installed catalog apps",
-    "catalogScope": "Installed apps included in the software center catalog"
+    "catalogScope": "Installed apps included in the software center catalog",
+    "important": "Important updates",
+    "ordinary": "Regular updates",
+    "unclassified": "Other updates (classification unknown)",
+    "classificationUnknown": "Important-update classification is unavailable. The other updates are not yet classified.",
+    "updateImportant": "Update all important",
+    "updateOrdinary": "Update all regular",
+    "updateListed": "Update this list",
+    "updateTopic": "Update this topic",
+    "securityUpdate": "Security update",
+    "packageCount": "{count} upgradable packages",
+    "unresolvedTopic": "The complete package list for this topic is unavailable. Use Update all at the top to review the full transaction plan."
   },
   "appBanner": {
     "install": "install"

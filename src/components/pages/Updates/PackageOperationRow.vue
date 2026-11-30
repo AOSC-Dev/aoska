@@ -1,6 +1,7 @@
 <template>
-  <article class="package-row" :class="{ selected }">
+  <article class="package-row" :class="{ selected, unselectable: !selectable }">
     <input
+      v-if="selectable !== false"
       class="checkbox"
       type="checkbox"
       :checked="selected"
@@ -45,13 +46,14 @@ import { useI18n } from 'vue-i18n';
 import { filesize } from 'filesize';
 import type { PackageOperationKind, PmPackageRecord } from '../../../types/pm';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   pkg: PmPackageRecord;
+  selectable?: boolean;
   selected: boolean;
   disabled?: boolean;
   canUpdate?: boolean;
   canRemove?: boolean;
-}>();
+}>(), { selectable: true });
 
 defineEmits<{
   toggle: [name: string];
@@ -79,6 +81,10 @@ const size = computed(() => {
 
 .package-row.selected {
   background: rgba(61, 174, 233, 0.08);
+}
+
+.package-row.unselectable {
+  grid-template-columns: 52px minmax(0, 1fr) 110px 210px;
 }
 
 .checkbox {

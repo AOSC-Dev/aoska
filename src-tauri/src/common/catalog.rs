@@ -173,6 +173,7 @@ mod tests {
             download_size: None,
             architecture: Some("amd64".into()),
             is_security: false,
+            is_important: false,
         };
         let rows = installed_entries(
             repository_entries(index()),

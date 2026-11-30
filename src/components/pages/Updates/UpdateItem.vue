@@ -1,75 +1,45 @@
 <template>
-  <div 
-    class="tum-update"
-    :style="{ backgroundColor: tumUpdate.is_security ? 'var(--color-bg-light-coral)' : 'rgb(231,231,231)' }"
-  >
-    <div class="title">{{ getLangText(tumUpdate.name, lang) }}</div>
-    <div v-if="tumUpdate.caution" class="caution">{{ getLangText(tumUpdate.caution, lang) }}</div>
-    <br>
-    <ul class="update-packages">
-      <li
-        v-for="(pkg, index) in packageVersions"
-        :key="index"
-      >{{ pkg.name }}<span v-if="pkg.version"> ({{ pkg.version }})</span></li>
-    </ul>
-  </div>
+  <article class="tum-update" :class="{ security: topic.is_security }">
+    <header>
+      <h3>{{ localizedTumText(topic.name, locale) || topic.manifest_name }}</h3>
+      <span v-if="topic.is_security" class="security-label">{{ $t('updates.securityUpdate') }}</span>
+    </header>
+    <p v-if="topic.caution" class="caution">{{ localizedTumText(topic.caution, locale) }}</p>
+    <p v-if="topic.unresolved" class="caution" role="status">{{ $t('updates.unresolvedTopic') }}</p>
+    <details v-if="packages.length">
+      <summary>{{ $t('updates.packageCount', { count: packages.length }) }}</summary>
+      <ul>
+        <li v-for="pkg in packages" :key="pkg.name">
+          {{ pkg.displayName }} <span v-if="pkg.currentVersion">{{ pkg.currentVersion }} → </span>{{ pkg.newVersion }}
+        </li>
+      </ul>
+    </details>
+    <button type="button" :disabled="disabled || topic.unresolved || !packages.length" @click="$emit('update', packages.map(pkg => pkg.name))">
+      {{ $t('updates.updateTopic') }}
+    </button>
+  </article>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { OmaOperation, TumUpdateInfo } from '../../../types/oma';
+import { useI18n } from 'vue-i18n';
+import type { PmPackageRecord, PmTumUpdateInfo } from '../../../types/pm';
+import { localizedTumText } from '../../../utils/tumUpdates';
 
-const props = defineProps<{ tumUpdate: TumUpdateInfo, updateDetail: OmaOperation | null}>();
-const lang = ref(navigator.language.replace("-", "_"));
-
-function getLangText(obj: Record<string, string> | undefined, lang: string, fallback = "default") {
-  if (!obj) return "";
-  return obj[lang] || obj[fallback] || Object.values(obj)[0] || "";
-}
-
-const packageVersions = computed(() => {
-  return props.tumUpdate.package_names.map(name => {
-    const found = props.updateDetail?.install.find((v) => v.name_without_arch === name);
-    return {
-      name,
-      version: found?.new_version
-    };
-  });
-});
-
+defineProps<{ topic: PmTumUpdateInfo; packages: PmPackageRecord[]; disabled?: boolean }>();
+defineEmits<{ update: [packages: string[]] }>();
+const { locale } = useI18n();
 </script>
 
 <style scoped>
-.tum-update {
-  flex-grow: 1;
-  max-height: 220px;
-  margin: auto 20px 20px 20px;
-  border-radius: 5px;
-  background-color: rgb(231, 231, 231);
-  padding-top: 30px;
-  padding-left: 50px;
-  padding-bottom: 50px;
-}
-
-
-.title {
-  font-size: 29px;
-  font-weight: 700;
-}
-
-.caution {
-  font-size: 16px;
-}
-
-.update-packages {
-  list-style: none;
-  padding-left: 0;
-}
-
-.update-packages li {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
+.tum-update { padding: 18px 20px; background: var(--color-info); border: 1px solid var(--color-info-border); border-radius: var(--radius-card); }
+.tum-update.security { background: var(--color-security); border-color: var(--color-security-border); }
+header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+h3 { font-size: 22px; line-height: 1.4; font-weight: 500; }
+.security-label { font-size: 14px; color: var(--color-text-muted); }
+.caution { margin-top: 10px; white-space: pre-wrap; line-height: 1.6; }
+details { margin-top: 12px; }
+summary { cursor: pointer; }
+ul { padding-left: 24px; margin: 10px 0; line-height: 1.6; }
+button { display: block; margin: 14px 0 0 auto; padding: 6px 16px; min-width: 128px; color: var(--color-text); background: var(--color-button-blue); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
 </style>

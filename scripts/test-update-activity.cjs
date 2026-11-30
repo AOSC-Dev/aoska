@@ -104,6 +104,11 @@ async function runUpdateActivityTests(out) {
     'checking-update'
   );
   assert.equal(presentation({ security: 0 }).tone, 'warning-update');
+  assert.equal(presentation({ security: 0, important: 2, updates: 3, stale: false }).state, 'important');
+  assert.equal(presentation({ security: 1, important: 2, updates: 3, stale: false }).state, 'security');
+  assert.equal(presentation({ security: 0, important: 0, updates: 3, stale: false }).state, 'updates');
+  assert.equal(presentation({ security: 0, important: 2, activity: { result: { state: 'failed' } } }).state, 'failed');
+  assert.equal(presentation({ security: 0, important: 2, loading: true }).state, 'loading');
   await pm.startRefresh();
   state = 'unknown';
   await pm.operationStatus('90071992547409999');

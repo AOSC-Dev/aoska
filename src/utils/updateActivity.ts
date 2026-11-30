@@ -104,7 +104,7 @@ export function trackPackageManager(pm: PackageManagerClient, activity = updateA
   };
 }
 
-export function activityPresentation(input: { activity: UpdateActivityState; loading?: boolean; error?: string; security: number; updates: number; stale: boolean }) {
+export function activityPresentation(input: { activity: UpdateActivityState; loading?: boolean; error?: string; important?: number; security: number; updates: number; stale: boolean }) {
   const { activity } = input;
   if (activity.uncertain) return { state: 'unknown', tone: 'warning-update' };
   if (activity.current?.operation === 'refresh') return { state: 'checking', tone: 'checking-update' };
@@ -113,6 +113,7 @@ export function activityPresentation(input: { activity: UpdateActivityState; loa
   if (activity.result) return { state: 'failed', tone: 'warning-update' };
   if (input.loading) return { state: 'loading', tone: 'checking-update' };
   if (input.security > 0) return { state: 'security', tone: 'security-update' };
+  if ((input.important ?? 0) > 0) return { state: 'important', tone: 'warning-update' };
   if (input.stale) return { state: 'stale', tone: 'warning-update' };
   if (input.updates > 0) return { state: 'updates', tone: 'system-update' };
   return { state: 'empty', tone: 'no-update' };
