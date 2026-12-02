@@ -200,7 +200,7 @@ progress { width: 100%; margin-top: 12px; }
   margin-top: auto;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.03);
+  background: transparent;
   color: var(--color-text);
   font-size: 16px;
   cursor: pointer;

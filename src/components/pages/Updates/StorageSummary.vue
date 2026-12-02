@@ -50,14 +50,14 @@ const normalizedSegments = computed(() => props.storage.segments.map((segment) =
 }
 
 .size {
-  color: #008b8b;
+  color: var(--color-storage);
   font-size: 42px;
   line-height: 48px;
   font-weight: 700;
 }
 
 .label {
-  color: #008b8b;
+  color: var(--color-storage);
   font-size: 18px;
 }
 
@@ -67,7 +67,7 @@ const normalizedSegments = computed(() => props.storage.segments.map((segment) =
   margin-top: 42px;
   overflow: hidden;
   border-radius: 2px;
-  background: #4b4f52;
+  background: var(--color-surface-raised);
 }
 
 .segment {

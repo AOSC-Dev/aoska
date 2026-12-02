@@ -123,7 +123,7 @@ watch(() => props.images, () => {
   align-items: center;
   overflow: hidden;
   border-radius: var(--radius-card);
-  background: #111;
+  background: var(--color-media-bg);
 }
 
 

@@ -176,7 +176,7 @@ h2 {
   overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  background: #101214;
+  background: var(--color-log-bg);
   color: var(--color-text-muted);
   white-space: pre-wrap;
 }

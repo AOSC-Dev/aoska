@@ -18,15 +18,11 @@ import NavBar from './components/share/NavBar.vue';
   padding: 0;
 }
 
-body {
-  background: transparent;
-}
-
 .app-shell {
-  min-height: 100%;
+  min-height: 100vh;
   background:
-    radial-gradient(circle at 18% 0%, rgba(24, 86, 45, 0.32), transparent 34%),
-    linear-gradient(180deg, #111416 0%, var(--color-app-bg) 220px, var(--color-app-bg) 100%);
+    radial-gradient(circle at 18% 0%, var(--color-app-glow), transparent 34%),
+    linear-gradient(180deg, var(--color-app-top) 0%, var(--color-app-bg) 220px, var(--color-app-bg) 100%);
   color: var(--color-text);
 }
 

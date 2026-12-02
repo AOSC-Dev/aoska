@@ -60,6 +60,9 @@ function submitSearch() {
 
 <style scoped>
 .navigator {
+  color-scheme: dark;
+  --color-accent: #f5b400;
+  --color-focus: #3daee9;
   display: flex;
   justify-content: space-between;
   align-items: center;
