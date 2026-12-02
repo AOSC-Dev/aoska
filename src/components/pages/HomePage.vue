@@ -7,6 +7,7 @@
     />
     <UpdateCard
       class="update"
+      rotate-headlines
       :class="{ wide: !homepage?.banners.length }"
       :is-loading="loading"
       :error="updateError"
