@@ -84,7 +84,7 @@ const updateCopy = computed(() => locale.value.startsWith('zh') ? '有可用更�
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  margin: 62px 20px 10px;
+  margin: calc(var(--nav-height) + 20px) 20px 10px;
   position: relative;
   isolation: isolate;
   background: var(--color-surface);

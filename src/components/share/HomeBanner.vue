@@ -1,5 +1,5 @@
 <template>
-  <section class="banner" :aria-label="$t('home.banners')">
+  <section class="banner" :class="{ 'has-controls': slides.length > 1 }" :aria-label="$t('home.banners')">
     <div ref="track" class="track" @scroll.passive="syncPosition">
       <WelcomeCard
         v-for="(slide, index) in slides"
@@ -51,14 +51,17 @@ function step(offset: number) {
 
 <style scoped>
 .banner {
+  display: grid;
   min-width: 0;
-  height: 200px;
+  min-height: 200px;
   position: relative;
 }
 
 .track {
-  display: flex;
-  height: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  min-width: 0;
   overflow-x: auto;
   border-radius: var(--radius-card);
   scroll-snap-type: x mandatory;
@@ -67,8 +70,12 @@ function step(offset: number) {
 }
 
 .track > * {
-  flex: 0 0 100%;
+  min-width: 0;
   scroll-snap-align: start;
+}
+
+.has-controls :deep(.scrim) {
+  padding-top: 56px;
 }
 
 .track > :focus-visible {

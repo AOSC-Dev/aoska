@@ -136,6 +136,7 @@ function act() {
 .update-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--radius-card);
@@ -145,9 +146,11 @@ function act() {
 .card-content {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  gap: 8px;
+  min-width: 0;
   flex: 1;
-  padding: 25px;
+  padding: clamp(16px, 2.2vw, 25px);
+  overflow-wrap: anywhere;
 }
 
 .checking-update,
@@ -171,19 +174,18 @@ progress { width: 100%; margin-top: 12px; }
 
 .title {
   color: var(--color-text);
-  font-size: 32px;
-  line-height: 38px;
+  font-size: clamp(24px, 2.8vw, 32px);
+  line-height: 1.2;
   font-weight: 700;
 }
 
 .status {
-  margin-top: 14px;
+  margin-top: 6px;
   color: var(--color-text);
   font-size: 16px;
 }
 
 .greeting {
-  margin-top: 8px;
   color: var(--color-text-muted);
   font-size: 16px;
   line-height: 24px;
@@ -191,8 +193,10 @@ progress { width: 100%; margin-top: 12px; }
 
 .button {
   align-self: flex-end;
+  flex-shrink: 0;
   min-width: 96px;
-  height: 35px;
+  min-height: 35px;
+  padding: 4px 16px;
   margin-top: auto;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);

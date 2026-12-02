@@ -175,7 +175,7 @@ function reportIssue() {
 </script>
 
 <style scoped>
-.catalog-status { margin: 76px 20px 16px; }
+.catalog-status { margin: calc(var(--nav-height) + 34px) 20px 16px; }
 .package-error { padding: 12px 20px; background: var(--color-danger); overflow-wrap: anywhere; }
 .down-content { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 20px; margin: 12px 20px 24px; }
 .image-container { width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--color-border); border-radius: var(--radius-card); }
