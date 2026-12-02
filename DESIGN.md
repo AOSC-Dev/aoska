@@ -257,6 +257,7 @@
   - Use `可用性`/`支持`/`来源` consistently in flags and metadata.
 - Microcopy rules:
   - Always pair playful headings with concrete counts or reasons.
+  - On the homepage, ordinary updates cycle through `醒醒，有软件更新！`, `看看我呗！`, and `瞅瞅我呗！` every 8 seconds. Keep counts and classification visible throughout; confirmed security updates pin `有可用的安全补丁！`. Loading, checking, errors, and operation results retain their status headings. Restart the cycle when ordinary-update reminders resume.
   - Do not say there are zero security updates when security classification is unavailable.
   - Fuzzy dates:
     - Less than 10 days: show day count, e.g. `3 天前`.

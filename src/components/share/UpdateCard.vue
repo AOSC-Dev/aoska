@@ -1,7 +1,7 @@
 <template>
   <div class="update-card" :class="tone" aria-live="polite">
     <div class="card-content">
-      <div class="title">{{ title }}</div>
+      <div class="title" :aria-live="rotating ? 'off' : undefined">{{ title }}</div>
       <p class="status">{{ detail }}</p>
       <progress v-if="checking" aria-label="正在检查更新" />
       <p v-if="!checking && !error && !recent" class="greeting">{{ classificationHint }}</p>
@@ -12,8 +12,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
-import { updateActivity, formatActivityDate, isStale, activityPresentation } from '../../utils/updateActivity';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { updateActivity, formatActivityDate, isStale, activityPresentation, activityTitle } from '../../utils/updateActivity';
 const props = withDefaults(defineProps<{
   update?: number;
   updateImportant?: number;
@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<{
   stale?: boolean;
   canRefresh?: boolean;
   canUpdate?: boolean;
+  rotateHeadlines?: boolean;
 }>(), {
   update: 0,
   updateImportant: 0,
@@ -56,19 +57,15 @@ const presentation = computed(() => activityPresentation({
 }));
 const checking = computed(() => presentation.value.state === 'checking');
 const tone = computed(() => presentation.value.tone);
-const title = computed(() => {
-  switch (presentation.value.state) {
-    case 'unknown': return '操作状态未知';
-    case 'checking': return '正在检查软件包更新';
-    case 'error': return '无法获取更新状态';
-    case 'completed': return '操作完成';
-    case 'failed': return '操作未完成';
-    case 'loading': return '正在读取更新状态';
-    case 'security': return '有可用的安全补丁！';
-    case 'important': return '有重要更新！';
-    default: return props.update ? '有软件包更新！' : '一切如常！';
-  }
-});
+const rotating = computed(() => props.rotateHeadlines && props.update > 0
+  && !activity.value.current && ['updates', 'stale', 'important'].includes(presentation.value.state));
+const rotationStartedAt = ref(now.value);
+watch(rotating, () => { rotationStartedAt.value = Date.now(); });
+const title = computed(() => activityTitle(
+  presentation.value.state,
+  props.update,
+  rotating.value ? now.value - rotationStartedAt.value : undefined,
+));
 const classificationHint = computed(() => {
   if (!props.importantClassificationAvailable) return '重要更新分类暂不可用。';
   if (!props.securityClassificationAvailable) return '安全更新分类暂不可用。';

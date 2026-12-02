@@ -7,7 +7,8 @@ async function runUpdateActivityTests(out) {
     trackPackageManager,
     isStale,
     formatActivityDate,
-    activityPresentation
+    activityPresentation,
+    activityTitle
   } = require(path.join(out, 'utils/updateActivity.js'));
 
   let now = Date.parse('2026-11-17T00:00:00Z');
@@ -109,6 +110,34 @@ async function runUpdateActivityTests(out) {
   assert.equal(presentation({ security: 0, important: 0, updates: 3, stale: false }).state, 'updates');
   assert.equal(presentation({ security: 0, important: 2, activity: { result: { state: 'failed' } } }).state, 'failed');
   assert.equal(presentation({ security: 0, important: 2, loading: true }).state, 'loading');
+
+  const ordinary = presentation({ security: 0, important: 0, updates: 3, stale: false });
+  assert.deepEqual(
+    [0, 7999, 8000, 16000, 24000].map(elapsed => activityTitle(ordinary.state, 3, elapsed)),
+    ['醒醒，有软件更新！', '醒醒，有软件更新！', '看看我呗！', '瞅瞅我呗！', '醒醒，有软件更新！'],
+  );
+  assert.equal(activityTitle(ordinary.state, 3), '有软件包更新！', 'Other pages keep their static heading');
+  assert.equal(activityTitle(presentation({ security: 0, updates: 3 }).state, 3, 16000), '瞅瞅我呗！', 'Stale indexes still show ordinary-update reminders');
+  const important = presentation({ security: 0, important: 2, updates: 3, stale: false });
+  assert.equal(activityTitle(important.state, 3, 16000), '瞅瞅我呗！');
+  assert.equal(activityTitle(important.state, 0, 16000), '有重要更新！');
+  assert.equal(activityTitle(important.state, 3), '有重要更新！');
+  const fixedHeadings = [
+    [{}, '有可用的安全补丁！'],
+    [{ security: 0, updates: 0, stale: false }, '一切如常！'],
+    [{ loading: true }, '正在读取更新状态'],
+    [{ error: 'Unavailable' }, '无法获取更新状态'],
+    [{ activity: { uncertain: { state: 'unknown' } } }, '操作状态未知'],
+    [{ activity: { current: { operation: 'refresh' } } }, '正在检查软件包更新'],
+    [{ activity: { result: { state: 'succeeded' } } }, '操作完成'],
+    [{ activity: { result: { state: 'failed' } } }, '操作未完成'],
+    [{ activity: { result: { state: 'cancelled' } } }, '操作未完成'],
+  ];
+  for (const [input, expected] of fixedHeadings) {
+    for (const elapsed of [0, 8000, 16000, 24000]) {
+      assert.equal(activityTitle(presentation(input).state, input.updates ?? 23, elapsed), expected);
+    }
+  }
   await pm.startRefresh();
   state = 'unknown';
   await pm.operationStatus('90071992547409999');

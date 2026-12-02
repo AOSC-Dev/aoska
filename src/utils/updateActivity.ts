@@ -118,3 +118,21 @@ export function activityPresentation(input: { activity: UpdateActivityState; loa
   if (input.updates > 0) return { state: 'updates', tone: 'system-update' };
   return { state: 'empty', tone: 'no-update' };
 }
+
+export function activityTitle(state: string, updates: number, rotationElapsedMs?: number): string {
+  switch (state) {
+    case 'unknown': return '操作状态未知';
+    case 'checking': return '正在检查软件包更新';
+    case 'error': return '无法获取更新状态';
+    case 'completed': return '操作完成';
+    case 'failed': return '操作未完成';
+    case 'loading': return '正在读取更新状态';
+    case 'security': return '有可用的安全补丁！';
+    case 'important':
+      if (!updates || rotationElapsedMs === undefined) return '有重要更新！';
+  }
+  if (!updates) return '一切如常！';
+  if (rotationElapsedMs === undefined) return '有软件包更新！';
+  const titles = ['醒醒，有软件更新！', '看看我呗！', '瞅瞅我呗！'];
+  return titles[Math.floor(Math.max(0, rotationElapsedMs) / 8000) % titles.length];
+}
