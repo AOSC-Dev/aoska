@@ -32,6 +32,7 @@
   --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.26);
   --radius-card: 5px;
   --radius-control: 5px;
+  --nav-height: 42px;
 
   /* Legacy names kept while components migrate. */
   --color-bg-green: var(--color-success);
@@ -60,6 +61,12 @@ input:focus-visible,
 [role="button"]:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --nav-height: 84px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

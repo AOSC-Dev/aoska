@@ -3,7 +3,7 @@
 ## Source of truth
 
 - Status: Draft
-- Last refreshed: 2026-11-17
+- Last refreshed: 2026-12-03 (responsive behavior)
 - Primary product surfaces:
   - Home / recommendations.
   - Category, view-all, and search-result browsing.
@@ -11,6 +11,7 @@
   - Updates and uninstall page.
   - Package operation status, progress, logs, and recovery states.
 - Evidence reviewed:
+  - User-reported small-window homepage screenshot and a 766px browser reproduction: a 200px banner beside a 248px update card.
   - GitHub issue [#33: 设计稿 202601 添加暗色模式](https://github.com/AOSC-Dev/aoska/issues/33), including PNG, SVG, and Penpot attachments.
   - Current routes in `src/router/index.ts`.
   - Current shared/page components under `src/components/`.
@@ -213,8 +214,12 @@
 
 - Supported breakpoints/devices:
   - Primary target is desktop Tauri.
-  - Minimum usable width should support the current fixed-window design, but future layouts should avoid hard-coded pixel-only assumptions.
+  - Support windows down to 360 CSS pixels, including the reduced viewport caused by desktop scaling or browser zoom. Verify 1150px, 1000px, 960px, 760px, 640px, 480px, and 360px widths.
 - Layout adaptations:
+  - Above 60rem, the homepage banner and update card share a grid row and stretch to the same content-driven height, with a 200px minimum. Banner slides accommodate wrapped titles and subtitles; carousel controls must not cover the text.
+  - At 60rem and below, stack the banner, update card, app collections, and guides in that order. App tiles use as many columns as fit with a 16rem minimum, falling back to one column at narrow widths.
+  - At the same breakpoint, navigation uses two 42px rows: horizontally scrollable routes, then search and settings. All page and anchor offsets follow the shared navigation-height token. Avoid document-wide horizontal scrolling.
+  - Use fluid headings and spacing while keeping body copy legible. Long localized text, errors, and unbroken identifiers wrap without hiding the update action.
   - Prefer proportional grid columns over fixed right rail where possible.
   - App detail should collapse hero/actions and screenshots/metadata predictably if the window narrows.
   - Update list should keep per-row actions reachable at smaller widths.

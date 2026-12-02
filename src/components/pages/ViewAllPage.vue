@@ -70,7 +70,7 @@ watch([locale, refresh], async ([language], _, onCleanup) => {
 </script>
 
 <style scoped>
-.view-all { margin: 0; padding: 62px 20px 20px; color: var(--color-text); }
+.view-all { margin: 0; padding: calc(var(--nav-height) + 20px) 20px 20px; color: var(--color-text); }
 .page-header { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .page-header h1 { font-size: 30px; }
 .page-header p, .empty-state { color: var(--color-text-muted); }

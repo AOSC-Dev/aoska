@@ -277,7 +277,7 @@ async function startOperation(operation: Extract<PackageOperationKind, 'update' 
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 62px 20px 24px;
+  padding: calc(var(--nav-height) + 20px) 20px 24px;
   color: var(--color-text);
 }
 

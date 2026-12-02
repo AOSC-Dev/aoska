@@ -31,6 +31,6 @@ body {
 }
 
 .app-main {
-  min-height: calc(100vh - 42px);
+  min-height: calc(100vh - var(--nav-height));
 }
 </style>

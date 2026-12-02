@@ -107,7 +107,7 @@ onMounted(load);
 .settings {
   max-width: 760px;
   margin: 0 auto;
-  padding: 64px 20px 32px;
+  padding: calc(var(--nav-height) + 22px) 20px 32px;
   color: var(--color-text);
 }
 

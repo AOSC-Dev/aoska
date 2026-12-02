@@ -165,7 +165,7 @@ onBeforeMount(async () => {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
   gap: 20px;
-  padding: 62px 20px 20px;
+  padding: calc(var(--nav-height) + 20px) 20px 20px;
   color: var(--color-text);
 }
 
@@ -185,8 +185,12 @@ onBeforeMount(async () => {
   grid-column: 1;
 }
 
+.app-content, .tip-content {
+  min-width: 0;
+}
+
 .app-content section {
-  scroll-margin-top: 62px;
+  scroll-margin-top: calc(var(--nav-height) + 20px);
 }
 
 .app-content section + section {
@@ -199,24 +203,26 @@ onBeforeMount(async () => {
 
 h2 {
   margin-bottom: 10px;
-  font-size: 28px;
+  font-size: clamp(24px, 2.5vw, 28px);
   font-weight: 500;
 }
 
 .apps {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 15px;
 }
 
 .tip-content header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
 .tip-content header button {
+  flex-shrink: 0;
   color: var(--color-accent);
   background: transparent;
   border: 0;
@@ -228,7 +234,7 @@ h2 {
   gap: 12px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 60rem) {
   .home-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -236,7 +242,12 @@ h2 {
   .update, .tip-content {
     grid-column: 1;
   }
+}
 
-  .apps { grid-template-columns: 1fr; }
+@media (max-width: 30rem) {
+  .home-layout {
+    gap: 16px;
+    padding: calc(var(--nav-height) + 16px) 16px 16px;
+  }
 }
 </style>

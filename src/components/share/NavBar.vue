@@ -16,7 +16,7 @@
     </div>
     <div class="nav-right">
       <form class="search-input" :aria-label="$t('app.search')" role="search" @submit.prevent="submitSearch">
-        <input v-model="searchQuery" :placeholder="$t('app.search')" @keydown.enter.prevent="submitSearch" />
+        <input v-model="searchQuery" :aria-label="$t('app.search')" :placeholder="$t('app.search')" @keydown.enter.prevent="submitSearch" />
         <button class="search-icon" type="submit" :aria-label="$t('app.search')">⌕</button>
       </form>
       <RouterLink to="/settings" active-class="active">{{ $t('settings.title') }}</RouterLink>
@@ -64,7 +64,7 @@ function submitSearch() {
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  height: 42px;
+  height: var(--nav-height);
   background:
     linear-gradient(90deg, rgba(2, 47, 17, 0.96), rgba(8, 83, 27, 0.84)),
     radial-gradient(circle at 75% 10%, rgba(255, 255, 255, 0.16), transparent 30%);
@@ -73,7 +73,7 @@ function submitSearch() {
   left: 0;
   z-index: 9999;
   padding: 0 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .nav-left,
@@ -84,6 +84,7 @@ function submitSearch() {
 
 .navigator a {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   height: 42px;
   padding: 0 10px;
@@ -101,6 +102,10 @@ function submitSearch() {
 
 .navigator a.active {
   box-shadow: inset 0 -4px 0 0 var(--color-accent);
+}
+
+.navigator a:focus-visible {
+  outline-offset: -3px;
 }
 
 .nav-left {
@@ -140,6 +145,11 @@ function submitSearch() {
   color: rgba(255, 255, 255, 0.74);
 }
 
+.search-input:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .search-icon {
   padding: 0 7px;
   border: 0;
@@ -147,5 +157,25 @@ function submitSearch() {
   color: rgba(255, 255, 255, 0.86);
   cursor: pointer;
   font-size: 16px;
+}
+
+@media (max-width: 60rem) {
+  .navigator {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 42px 42px;
+  }
+
+  .nav-left,
+  .nav-right {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
 }
 </style>
