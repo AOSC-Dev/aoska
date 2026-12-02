@@ -102,7 +102,7 @@ const updateCopy = computed(() => locale.value.startsWith('zh') ? '有可用更�
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, rgba(32,35,38,0.98), rgba(32,35,38,0.72), rgba(32,35,38,0.3));
+  background: var(--app-header-scrim);
 }
 
 .header .app-img {
@@ -127,7 +127,7 @@ const updateCopy = computed(() => locale.value.startsWith('zh') ? '有可用更�
 .name {
   color: var(--color-text);
   font-size: 40px;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: var(--shadow-title);
 }
 
 .intro {

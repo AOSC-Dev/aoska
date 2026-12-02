@@ -75,7 +75,7 @@ const size = computed(() => {
   align-items: center;
   min-height: 68px;
   gap: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--color-divider);
   color: var(--color-text);
 }
 
@@ -99,7 +99,7 @@ const size = computed(() => {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  color: #4285f4;
+  color: var(--color-link);
   background: var(--color-surface-raised);
   object-fit: contain;
   font-size: 20px;
@@ -146,7 +146,7 @@ const size = computed(() => {
   text-decoration: underline;
 }
 
-.update { color: #2da8ff; }
-.remove { color: #ffb300; }
+.update { color: var(--color-link); }
+.remove { color: var(--color-accent); }
 .open { color: var(--color-text-subtle); }
 </style>

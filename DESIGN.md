@@ -3,7 +3,7 @@
 ## Source of truth
 
 - Status: Draft
-- Last refreshed: 2026-12-03 (responsive behavior)
+- Last refreshed: 2026-12-03 (responsive behavior and system appearance)
 - Primary product surfaces:
   - Home / recommendations.
   - Category, view-all, and search-result browsing.
@@ -24,7 +24,7 @@
 ## Brand
 
 - Personality:
-  - Dark, KDE/Plasma-adjacent, system-integrated, utility-first.
+  - KDE/Plasma-adjacent, system-integrated, utility-first, with light and dark appearances that follow the desktop preference.
   - Calm and trustworthy for normal package-management operations.
   - Friendly, lightly playful Chinese microcopy is acceptable, especially in update status cards, but must not hide the actual system state.
 - Trust signals:
@@ -111,7 +111,7 @@
   - UI states should be derived from typed backend data, not terminal output.
 - Principle 3: Make risk visible before action.
   - Non-official, non-native, telemetry, service-limited, unsupported, and manual-operation-required states must be visible near install/update actions.
-- Principle 4: Dark mode must remain readable with arbitrary media.
+- Principle 4: Both appearances must remain readable with arbitrary media.
   - Use overlays, gradients, shadows, and fallback layouts for banners/screenshots.
 - Tradeoffs:
   - Playful copy can improve warmth, but every card still needs a clear machine state and actionable button.
@@ -120,12 +120,13 @@
 ## Visual language
 
 - Color:
-  - Default surface is dark charcoal/near-black.
-  - Cards use slightly lighter dark gray.
+  - Follow the system appearance at startup and while running through `prefers-color-scheme`; declare `color-scheme: light dark` for native controls. Use light surfaces when the system has no dark preference.
+  - Light appearance uses pale gray/green backgrounds, white cards and dark text. Dark appearance keeps charcoal backgrounds, dark gray cards and light text.
+  - Keep the green navigation bar, white navigation text and yellow active marker in both appearances. Media overlays retain their own contrasting foreground/background pairs.
   - Positive/success uses muted green.
   - Informational/update states use blue or teal.
-  - Security/danger states use dark red.
-  - Warning/manual/failure states use brown/orange.
+  - Security/danger states use red, and warning/manual states use amber/brown, with pale variants in light appearance.
+  - Theme page backgrounds, detail-header overlays, status colors, action links, form controls and operation logs together. Body and muted text must retain at least 4.5:1 contrast on their surfaces.
   - The update checking progress bar may use AOSC logo-inspired colors; avoid noisy multi-color motion if it hurts readability.
 - Typography:
   - Large Chinese display headings for hero/status cards.
@@ -197,7 +198,7 @@
   - Aim for WCAG AA contrast for primary text and interactive controls.
 - Keyboard/focus behavior:
   - Navigation, search, app cards, checkboxes, and action buttons must be keyboard reachable.
-  - Focus states must be visible in dark mode.
+  - Focus states must be visible in both appearances, including the green navigation bar.
 - Contrast/readability:
   - Text over images requires an overlay or shadow.
   - Do not rely on source images being readable or clean.
@@ -277,7 +278,8 @@
   - Styling is currently plain Vue/CSS; token work should extend `src/assets/styles/variables.css`.
   - Frontend development should run against a deterministic stub package-manager backend outside Tauri, while real package operations remain behind the Tauri `pm_*` command surface.
 - Design-token constraints:
-  - Extend the existing dark tokens for surfaces, text, borders, focus, warning, danger, success, info, and accent.
+  - Keep light and dark values in the shared theme tokens for surfaces, text, borders, focus, warning, danger, success, info, and accent. Do not persist an application theme override for the system-following mode.
+  - On Linux, WebKitGTK observes GTK theme/prefer-dark settings, which KDE's GTK integration publishes. See [WebKit's appearance implementation](https://github.com/WebKit/WebKit/blob/5220e80b97a253c60ed899361654142ab5021998/Source/WebKit/UIProcess/gtk/SystemSettingsManagerProxyGtk.cpp#L49) and [KDE's GTK preference integration](https://github.com/KDE/kde-gtk-config/blob/16f4a6603db9775ee16aacbcfab49a7dafe6e281/kded/gtkconfig.cpp#L234).
 - Performance constraints:
   - Avoid loading all heavy screenshots/media before the detail page needs them.
   - Search and update checks should provide responsive loading states.
@@ -301,7 +303,7 @@
   - Most progress events have no request ID; the matching result signal determines completion.
   - User-visible package configuration prompts use amo's debconf path and require a desktop helper.
 - Test/screenshot expectations:
-  - Future UI changes should include dark-mode screenshots for home, app detail, update/uninstall, and operation states.
+  - Theme changes should include light/dark screenshots and a running-window light → dark → light check without reloading. Check home, app detail, update/uninstall and operation states.
   - Verify text readability over non-ideal screenshots.
   - Verify keyboard navigation for update selection and action buttons.
 
