@@ -163,6 +163,37 @@ async function runFrontendTests(outDir) {
   assert.match(unknownState.message, /may still be running/);
   stopUnknown();
 
+  async function clearsDefaultTimerWithoutBindingItToTheScheduler() {
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    let nextPoll;
+    let currentState = 'running';
+    let completed = 0;
+    const clearedTimers = [];
+    try {
+      globalThis.setTimeout = callback => { nextPoll = callback; return 71; };
+      globalThis.clearTimeout = function (timer) {
+        'use strict';
+        assert.ok(this === undefined || this === globalThis, 'Browser clearTimeout must not receive the scheduler as its receiver');
+        clearedTimers.push(timer);
+      };
+      const stop = observeOperation({
+        operationStatus: async () => ({ id, operation: 'refresh', state: currentState }),
+        operationLogs: async () => ({ id, lines: [] }),
+      }, id, { update() {}, error(error) { throw error; }, finished() { completed++; } });
+      await new Promise(resolve => setImmediate(resolve));
+      currentState = 'succeeded';
+      await nextPoll();
+      assert.equal(completed, 1);
+      stop();
+      assert.deepEqual(clearedTimers, [71]);
+    } finally {
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+  }
+  await clearsDefaultTimerWithoutBindingItToTheScheduler();
+
   let starts = 0;
   let reloads = 0;
   const state = { plan: null, activeOperation: null, busy: false, submitting: false, error: '' };
@@ -187,6 +218,51 @@ async function runFrontendTests(outDir) {
   await flow.finished();
   assert.equal(reloads, 1);
   assert.equal(state.busy, false);
+
+  async function completedOperationCanCloseWhileInventoryIsLoading() {
+    let resolveReload;
+    const pendingReload = new Promise(resolve => { resolveReload = resolve; });
+    const delayedState = { plan: null, activeOperation: null, busy: false, submitting: false, error: '' };
+    let starts = 0;
+    const delayedFlow = createPackageOperationFlow({
+      startRefresh: async () => ({ id: `refresh-${++starts}`, operation: 'refresh', packages: [] }),
+    }, delayedState, () => pendingReload);
+    await delayedFlow.refresh();
+    delayedFlow.close();
+    assert.equal(delayedState.activeOperation.id, 'refresh-1', 'Running operations stay protected');
+
+    const completion = delayedFlow.finished();
+    assert.equal(delayedState.busy, false, 'Completion must unlock the dialog before inventory reload finishes');
+    assert.equal(delayedState.activeOperation.id, 'refresh-1', 'Keep the completed result visible until dismissed');
+    delayedFlow.close();
+    assert.equal(delayedState.activeOperation, null, 'Closing must not wait for the inventory request');
+
+    await delayedFlow.refresh();
+    resolveReload();
+    await completion;
+    assert.equal(delayedState.busy, true, 'The old reload must not unlock a newer operation');
+    delayedFlow.close();
+    assert.equal(delayedState.activeOperation.id, 'refresh-2');
+    await delayedFlow.finished();
+    delayedFlow.close();
+    assert.equal(delayedState.activeOperation, null);
+  }
+  await completedOperationCanCloseWhileInventoryIsLoading();
+
+  async function reloadFailureDoesNotPreventClosingCompletedOperation() {
+    const failedState = { plan: null, activeOperation: null, busy: false, submitting: false, error: '' };
+    const failedFlow = createPackageOperationFlow({
+      startRefresh: async () => ({ id: 'refresh-failed-reload', operation: 'refresh', packages: [] }),
+    }, failedState, async () => { throw new Error('Inventory unavailable'); });
+    await failedFlow.refresh();
+    await failedFlow.finished();
+    assert.equal(failedState.busy, false);
+    assert.match(failedState.error, /Inventory unavailable/);
+    failedFlow.close();
+    assert.equal(failedState.activeOperation, null);
+  }
+  await reloadFailureDoesNotPreventClosingCompletedOperation();
+
   const denied = createPackageOperationFlow({
     planInstall: async () => selectedPlan,
     startInstall: async () => { throw new Error('authorization denied'); },
