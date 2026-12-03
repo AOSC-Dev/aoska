@@ -63,6 +63,7 @@ Open **Settings** to select a catalog. **Automatic** follows the build channel:
 | --- | --- |
 | Tauri debug build or Vite dev server | Dev · `https://aosc-dev.github.io/aosc-os-asmr/v1/` (GitHub Pages) |
 | Tauri release build or Vite production build | Stable · `https://repo.aosc.io/asmr/v1/` (planned AOSC mirror path) |
+| Nightly CI build | Dev · `https://aosc-dev.github.io/aosc-os-asmr/v1/` (GitHub Pages) |
 
 Select **Custom** and enter `http://127.0.0.1:8765/` to use the local example
 server above. Save, then open Home to load the selected catalog. Desktop
@@ -115,6 +116,22 @@ pnpm exec tauri build --debug --no-bundle --ci -- --locked
 
 For a release binary without distro packaging, run `pnpm build`, then
 `cargo build --locked --release --manifest-path src-tauri/Cargo.toml --bin aoska`.
+
+### Nightly development builds
+
+The [Nightly build workflow](https://github.com/AOSC-Dev/aoska/actions/workflows/nightly.yml)
+builds an AOSC OS amd64 deb after every push to `main`, including PR rebase merges.
+It also supports **Run workflow** for a manual build. Changes to the workflow or
+packaging script run the same build in their pull request.
+
+Open a successful run and download its artifact from the summary or **Artifacts**
+section. It contains the deb, `SHA256SUMS`, runtime library information and
+`BUILD-INFO.txt` with the full source commit. Artifacts are kept for 14 days;
+these builds do not create GitHub Releases or tags.
+
+Versions use `<package version>~nightly.<run number>.<attempt>.g<commit>` for debs,
+so builds from successive runs can be distinguished. Nightly builds are optimized
+with debug assertions enabled and default to the ASMR dev catalog.
 
 ## Current package-manager capabilities
 
