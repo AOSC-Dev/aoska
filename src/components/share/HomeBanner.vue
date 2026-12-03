@@ -12,20 +12,25 @@
       />
     </div>
     <div v-if="slides.length > 1" class="controls">
-      <button type="button" :aria-label="$t('home.previousBanner')" :disabled="active === 0" @click="step(-1)">‹</button>
+      <button type="button" :aria-label="$t('home.previousBanner')" :disabled="active === 0" @click="step(-1)">
+        <ChevronLeft :size="20" aria-hidden="true" />
+      </button>
       <span aria-live="polite">{{ active + 1 }} / {{ slides.length }}</span>
       <button
         type="button"
         :aria-label="$t('home.nextBanner')"
         :disabled="active === slides.length - 1"
         @click="step(1)"
-      >›</button>
+      >
+        <ChevronRight :size="20" aria-hidden="true" />
+      </button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import type { CatalogBanner } from '../../utils/asmr';
 import WelcomeCard from './WelcomeCard.vue';
 
@@ -98,14 +103,14 @@ function step(offset: number) {
 }
 
 .controls button {
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
-  font-size: 24px;
-  line-height: 1;
   cursor: pointer;
 }
 

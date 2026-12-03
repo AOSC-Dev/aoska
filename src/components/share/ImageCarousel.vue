@@ -3,7 +3,7 @@
     <!-- 主图显示区域 -->
     <div class="main-image-container">
       <button v-if="images.length > 1" type="button" :aria-label="$t('detail.previousScreenshot')" class="nav-button prev" :class="{ visible: isHovering }" @click="prev">
-        &lt;
+        <ChevronLeft :size="20" aria-hidden="true" />
       </button>
 
       <div class="main-image">
@@ -21,7 +21,7 @@
       </div>
 
       <button v-if="images.length > 1" type="button" :aria-label="$t('detail.nextScreenshot')" class="nav-button next" :class="{ visible: isHovering }" @click="next">
-        &gt;
+        <ChevronRight :size="20" aria-hidden="true" />
       </button>
 
       <div v-if="images.length > 1" class="indicators">
@@ -42,6 +42,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
 
 const props = defineProps<{
   images: { url: string; alt: string }[];
@@ -177,7 +178,6 @@ watch(() => props.images, () => {
   color: white;
   border: none;
   border-radius: 50%;
-  font-size: 20px;
   display: flex;
   justify-content: center;
   align-items: center;

@@ -9,7 +9,8 @@
       :aria-label="pkg.displayName"
       @change="$emit('toggle', pkg.name)"
     />
-    <img v-if="pkg.icon" class="icon" :src="pkg.icon" alt="" /><div v-else class="icon" aria-hidden="true">▣</div>
+    <img v-if="pkg.icon" class="icon" :src="pkg.icon" alt="" />
+    <div v-else class="icon" aria-hidden="true"><Package :size="24" /></div>
     <div class="main">
       <RouterLink v-if="pkg.catalogName" class="name" :to="`/app/${encodeURIComponent(pkg.catalogName)}`">{{ pkg.displayName }}</RouterLink><div v-else class="name">{{ pkg.displayName }}</div>
       <div class="versions">
@@ -41,6 +42,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Package } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { filesize } from 'filesize';
@@ -102,7 +104,6 @@ const size = computed(() => {
   color: var(--color-link);
   background: var(--color-surface-raised);
   object-fit: contain;
-  font-size: 20px;
 }
 
 .main {
