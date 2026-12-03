@@ -24,12 +24,13 @@ fn entry_id(package_name: &str, desktop_id: Option<&str>) -> Result<String> {
 }
 
 #[cfg(target_os = "linux")]
-fn visible_application(info: &gio::DesktopAppInfo) -> bool {
+fn visible_application(info: &gio_unix::DesktopAppInfo) -> bool {
     use gio::prelude::*;
     !info.is_hidden()
         && !info.is_nodisplay()
         && info.should_show()
-        && (!info.executable().as_os_str().is_empty() || info.boolean("DBusActivatable"))
+        && (info.executable().is_some_and(|path| !path.as_os_str().is_empty())
+            || info.boolean("DBusActivatable"))
 }
 
 pub fn resolve(package_name: &str, desktop_id: Option<&str>) -> Result<Option<DesktopApplication>> {
@@ -37,7 +38,7 @@ pub fn resolve(package_name: &str, desktop_id: Option<&str>) -> Result<Option<De
     #[cfg(target_os = "linux")]
     {
         use gio::prelude::*;
-        Ok(gio::DesktopAppInfo::new(&id)
+        Ok(gio_unix::DesktopAppInfo::new(&id)
             .filter(visible_application)
             .map(|info| DesktopApplication {
                 id,
@@ -56,7 +57,7 @@ pub fn launch(package_name: &str, desktop_id: Option<&str>) -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         use gio::prelude::*;
-        let info = gio::DesktopAppInfo::new(&id)
+        let info = gio_unix::DesktopAppInfo::new(&id)
             .filter(visible_application)
             .with_context(|| format!("No available desktop application: {id}"))?;
         info.launch(&[], None::<&gio::AppLaunchContext>)
@@ -108,13 +109,20 @@ mod tests {
             ("NoDisplay=true\n", false),
         ] {
             std::fs::write(&path, format!("[Desktop Entry]\nType=Application\nName=Application With Spaces\nExec=/usr/bin/true \"argument with spaces\" %U\n{extra}")).unwrap();
-            let info = gio::DesktopAppInfo::from_filename(&path).unwrap();
+            let info = gio_unix::DesktopAppInfo::from_filename(&path).unwrap();
             assert_eq!(visible_application(&info), visible);
             assert_eq!(info.display_name(), "Application With Spaces");
-            assert_eq!(info.executable().to_str(), Some("/usr/bin/true"));
+            assert_eq!(
+                info.executable().as_deref(),
+                Some(std::path::Path::new("/usr/bin/true"))
+            );
         }
+        std::fs::write(&path, "[Desktop Entry]\nType=Application\nName=D-Bus Application\nDBusActivatable=true\n").unwrap();
+        let info = gio_unix::DesktopAppInfo::from_filename(&path).unwrap();
+        assert!(info.executable().is_none());
+        assert!(visible_application(&info));
         std::fs::write(&path, "[Desktop Entry]\nType=Application\nName=Missing executable\nExec=/aoska/no-such-program\n").unwrap();
-        assert!(gio::DesktopAppInfo::from_filename(&path).is_none());
+        assert!(gio_unix::DesktopAppInfo::from_filename(&path).is_none());
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

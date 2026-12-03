@@ -14,6 +14,8 @@ sudo oma install git nodejs pnpm rustc cargo make pkg-config webkit2gtk amo debc
 `pkg-config` provides the compiler flags for GTK/WebKit. Run aoska in a graphical
 user session with a Polkit authentication agent so amo can request authorization
 for package changes. The KDE debconf helper handles package configuration prompts.
+The Tauri 2.13 dependency stack requires Rust 1.92 or newer. Linux uses GTK 3.24
+and WebKitGTK 4.1 (WebKit 2.40 or newer), with the matching GIO 0.22 Rust bindings.
 
 Check that amo is running and exposes its interface:
 
