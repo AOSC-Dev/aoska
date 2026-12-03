@@ -17,7 +17,9 @@
     <div class="nav-right">
       <form class="search-input" :aria-label="$t('app.search')" role="search" @submit.prevent="submitSearch">
         <input v-model="searchQuery" :aria-label="$t('app.search')" :placeholder="$t('app.search')" @keydown.enter.prevent="submitSearch" />
-        <button class="search-icon" type="submit" :aria-label="$t('app.search')">⌕</button>
+        <button class="search-icon" type="submit" :aria-label="$t('app.search')">
+          <Search :size="18" aria-hidden="true" />
+        </button>
       </form>
       <RouterLink to="/settings" active-class="active">{{ $t('settings.title') }}</RouterLink>
     </div>
@@ -26,6 +28,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { Search } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { normalizeSearchQuery } from '../../utils/catalogSearch';
 
@@ -154,12 +157,16 @@ function submitSearch() {
 }
 
 .search-icon {
-  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: 0 0 32px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: rgba(255, 255, 255, 0.86);
   cursor: pointer;
-  font-size: 16px;
 }
 
 @media (max-width: 60rem) {

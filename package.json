@@ -12,6 +12,7 @@
     "test:core": "node scripts/test-frontend-stub.cjs"
   },
   "dependencies": {
+    "@lucide/vue": "1.86.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "filesize": "^11.0.2",

@@ -1,7 +1,7 @@
 <template>
   <section class="software-flag">
     <component v-if="icon" :is="icon" class="icon" aria-hidden="true" />
-    <span v-else class="unknown-icon" aria-hidden="true">ⓘ</span>
+    <span v-else class="unknown-icon" aria-hidden="true"><Info :size="32" /></span>
     <div>
       <h3>{{ $t(`detail.fields.${field}`) }} · {{ $t(`detail.values.${value}`) }}</h3>
       <p>{{ $t(`detail.disclosureDescriptions.${field}.${value}`) }}</p>
@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Info } from '@lucide/vue';
 import VerifiedIcon from '../../assets/icons/verified.svg';
 import NonNativeIcon from '../../assets/icons/non-native.svg';
 import ServiceLimitedIcon from '../../assets/icons/service-limited.svg';
@@ -39,5 +40,5 @@ const icon = computed(() => {
 h3 { font-size: 19px; font-weight: 500; line-height: 1.35; }
 p { margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--color-text-muted); }
 .icon, .unknown-icon { width: 42px; height: 42px; flex: 0 0 42px; }
-.unknown-icon { display: grid; place-items: center; color: var(--color-text-subtle); font-size: 30px; }
+.unknown-icon { display: grid; place-items: center; color: var(--color-text-subtle); }
 </style>

@@ -3,7 +3,7 @@
 ## Source of truth
 
 - Status: Draft
-- Last refreshed: 2026-12-03 (responsive behavior and system appearance)
+- Last refreshed: 2026-12-03 (responsive behavior, system appearance and control icons)
 - Primary product surfaces:
   - Home / recommendations.
   - Category, view-all, and search-result browsing.
@@ -144,6 +144,9 @@
   - Optional hover animation for guide/tip cards where date background expands across the item.
   - Loading/progress animation should be restrained and respect reduced motion.
 - Imagery/iconography:
+  - Use named SVG component imports from `@lucide/vue` for common controls and generic placeholders: search, close, carousel arrows, information and package icons. Do not substitute Unicode glyphs or depend on an icon font/CDN.
+  - Control icons inherit `currentColor`, use explicit sizes (18px for search/close, 20px for carousel arrows), and are centered in their buttons. Keep the accessible name on the button and hide decorative SVGs from assistive technology.
+  - Preserve catalog app icons, application-name initials and the existing metadata disclosure SVG artwork. Version-change arrows remain readable text. Keep the full Lucide license at `public/third-party-notices/lucide.txt` so it is copied into the application bundle.
   - App banners and screenshots need dark overlays/gradients for text contrast.
   - Screenshots may be messy; layouts must tolerate non-ideal app media.
   - Flag icons are tracked separately in GitHub issue #32; dark-mode icon color may need explicit assets because Penpot cannot auto-swap colors.

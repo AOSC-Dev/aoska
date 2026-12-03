@@ -4,7 +4,9 @@
       <section class="dialog" role="dialog" aria-modal="true" :aria-label="heading">
         <header class="dialog-header">
           <div><h2>{{ heading }}</h2></div>
-          <button class="icon-button" type="button" :disabled="running || submitting" aria-label="关闭" @click="$emit('close')">×</button>
+          <button class="icon-button" type="button" :disabled="running || submitting" aria-label="关闭" @click="$emit('close')">
+            <X :size="18" aria-hidden="true" />
+          </button>
         </header>
         <template v-if="plan">
           <div class="plan-body">
@@ -40,6 +42,7 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { X } from '@lucide/vue';
 import { filesize } from 'filesize';
 import type { PmOperationPlan, PmOperationStart, PmOperationStatus } from '../../types/pm';
 import { getPackageManager } from '../../utils/pmClient';
@@ -129,6 +132,9 @@ h2 {
 }
 
 .icon-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border: 1px solid var(--color-border);
