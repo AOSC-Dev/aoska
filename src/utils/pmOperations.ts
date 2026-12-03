@@ -53,7 +53,7 @@ export function observeOperation(
   pm: Pick<PackageManagerClient, 'operationStatus' | 'operationLogs'>,
   id: string,
   observer: OperationObserver,
-  scheduler: Scheduler = { schedule: callback => setTimeout(callback, 1000), clear: clearTimeout },
+  scheduler: Scheduler = { schedule: callback => setTimeout(callback, 1000), clear: timer => clearTimeout(timer) },
 ): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -134,8 +134,9 @@ export function createPackageOperationFlow(pm: PackageManagerClient, state: Pack
     }
   }
   async function finished() {
+    // Release the operation lock before the separate inventory reload.
+    state.busy = false;
     try { await onFinished(); } catch (cause) { state.error = String(cause); }
-    finally { state.busy = false; }
   }
   function close() {
     if (locked()) return;
