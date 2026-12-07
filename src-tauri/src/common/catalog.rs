@@ -11,6 +11,7 @@ pub struct CatalogIndex {
 #[derive(Deserialize)]
 pub struct CatalogEntry {
     pub id: String,
+    entry_type: Option<String>,
     pub package_refs: Vec<String>,
     pub desktop_id: Option<String>,
     icon: Option<String>,
@@ -23,7 +24,7 @@ impl CatalogIndex {
     pub fn mixed_ids(&self) -> Vec<String> {
         self.apps
             .iter()
-            .filter(|app| !app.external && app.mixed_installers())
+            .filter(|app| app.is_application() && !app.external && app.mixed_installers())
             .map(|app| app.id.clone())
             .collect()
     }
@@ -37,6 +38,10 @@ impl CatalogIndex {
 }
 
 impl CatalogEntry {
+    fn is_application(&self) -> bool {
+        self.entry_type.as_deref() == Some("application")
+    }
+
     fn mixed_installers(&self) -> bool {
         self.installer_kinds
             .iter()
@@ -63,7 +68,8 @@ pub fn repository_entries(index: CatalogIndex) -> Vec<CatalogEntry> {
         .apps
         .into_iter()
         .filter(|app| {
-            !app.external
+            app.is_application()
+                && !app.external
                 && !app.package_refs.is_empty()
                 && !app.installer_kinds.is_empty()
                 && app
@@ -81,6 +87,52 @@ pub fn package_names(entries: &[CatalogEntry]) -> Vec<String> {
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+
+fn package_matches(reference: &str, name: &str) -> bool {
+    reference == name || (!reference.contains(':') && name.split(':').next() == Some(reference))
+}
+
+pub fn classify_packages(entries: &[CatalogEntry], packages: &mut [PmPackage]) {
+    for package in packages {
+        let entry = entries.iter().find(|entry| {
+            entry
+                .package_refs
+                .iter()
+                .any(|name| package_matches(name, &package.name))
+        });
+        package.is_system = entry.is_none();
+        package.aoska_manageable = entry.is_some() && !package.requires_manual_action;
+        package.catalog_name = entry.map(|entry| entry.id.clone());
+    }
+}
+
+pub fn validate_targets(
+    entries: &[CatalogEntry],
+    operation: &str,
+    packages: &[String],
+    full_upgrade: bool,
+) -> anyhow::Result<()> {
+    if full_upgrade {
+        if operation != "update" || !packages.is_empty() {
+            anyhow::bail!("A full system upgrade cannot select individual packages");
+        }
+        return Ok(());
+    }
+    if packages.is_empty() {
+        anyhow::bail!("Application operations require at least one package");
+    }
+    for name in packages {
+        if !entries.iter().any(|entry| {
+            entry
+                .package_refs
+                .iter()
+                .any(|reference| package_matches(reference, name))
+        }) {
+            anyhow::bail!("System packages are read-only: {name}");
+        }
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -130,9 +182,9 @@ mod tests {
         serde_json::from_value(json!({
             "schema_version": 1,
             "apps": [
-                {"id":"sample-repository-app","package_refs":["sample-app","sample-extra"],"icon":"apps/sample-repository-app/assets/icon.svg","desktop_id":"org.example.Sample.desktop","external":false,"installer_kinds":["aosc-repository"]},
-                {"id":"external-app","package_refs":["external-deb"],"external":true,"installer_kinds":["browser-assisted-deb"]},
-                {"id":"mixed","package_refs":["upstream-deb","repo-pkg"],"external":false,"installer_kinds":["direct-deb","aosc-repository"]}
+                {"id":"sample-repository-app","entry_type":"application","package_refs":["sample-app","sample-extra"],"icon":"apps/sample-repository-app/assets/icon.svg","desktop_id":"org.example.Sample.desktop","external":false,"installer_kinds":["aosc-repository"]},
+                {"id":"external-app","entry_type":"application","package_refs":["external-deb"],"external":true,"installer_kinds":["browser-assisted-deb"]},
+                {"id":"mixed","entry_type":"application","package_refs":["upstream-deb","repo-pkg"],"external":false,"installer_kinds":["direct-deb","aosc-repository"]}
             ]
         })).unwrap()
     }
@@ -157,6 +209,57 @@ mod tests {
     }
 
     #[test]
+    fn generated_missing_and_unknown_classifications_are_not_applications() {
+        for entry_type in [None, Some("system-package"), Some("future-entry")] {
+            let mut value = json!({"schema_version":1,"apps":[{
+                "id":"system","package_refs":["system-lib"],"external":false,
+                "installer_kinds":["aosc-repository","direct-deb"]
+            }]});
+            if let Some(kind) = entry_type {
+                value["apps"][0]["entry_type"] = json!(kind);
+            }
+            let index: CatalogIndex = serde_json::from_value(value).unwrap();
+            assert!(index.mixed_ids().is_empty());
+            assert!(repository_entries(index).is_empty());
+        }
+    }
+
+    #[test]
+    fn selected_targets_are_validated_without_filtering_into_a_full_upgrade() {
+        let entries = repository_entries(index());
+        for operation in ["install", "remove", "update"] {
+            assert!(validate_targets(&entries, operation, &[], false).is_err());
+            for targets in [
+                vec!["system-lib".into()],
+                vec!["sample-app".into(), "system-lib".into()],
+                vec!["external-deb".into()],
+            ] {
+                assert!(validate_targets(&entries, operation, &targets, false).is_err());
+            }
+            assert!(validate_targets(
+                &entries,
+                operation,
+                &["sample-app:amd64".into(), "sample-extra".into()],
+                false
+            )
+            .is_ok());
+        }
+        assert!(validate_targets(&[], "update", &[], true).is_ok());
+        assert!(validate_targets(&entries, "update", &["sample-app".into()], true).is_err());
+        assert!(validate_targets(&entries, "install", &[], true).is_err());
+        assert!(validate_targets(&entries, "remove", &[], true).is_err());
+    }
+
+    #[test]
+    fn architecture_specific_bindings_do_not_authorize_other_architectures() {
+        let mut index = index();
+        index.set_repository_refs("sample-repository-app", vec!["sample-app:amd64".into()]);
+        let entries = repository_entries(index);
+        assert!(validate_targets(&entries, "update", &["sample-app:amd64".into()], false).is_ok());
+        assert!(validate_targets(&entries, "update", &["sample-app:arm64".into()], false).is_err());
+    }
+
+    #[test]
     fn installed_rows_preserve_amo_package_keys_and_link_to_the_catalog_app() {
         let state = PmPackage {
             name: "sample-app".into(),
@@ -166,6 +269,8 @@ mod tests {
             upgradable: false,
             openable: false,
             aoska_manageable: true,
+            is_system: false,
+            catalog_name: Some("sample-repository-app".into()),
             requires_manual_action: false,
             current_version: Some("1".into()),
             new_version: Some("1".into()),
@@ -192,5 +297,47 @@ mod tests {
             rows[0].icon,
             "http://127.0.0.1:8765/dist/v1/apps/sample-repository-app/assets/icon.svg"
         );
+    }
+
+    #[test]
+    fn package_classification_preserves_keys_and_requires_an_application_binding() {
+        let state = PmPackage {
+            name: "sample-app:amd64".into(),
+            display_name: "Sample".into(),
+            package_name: "sample-app:amd64".into(),
+            installed: true,
+            upgradable: true,
+            openable: false,
+            aoska_manageable: true,
+            is_system: false,
+            catalog_name: None,
+            requires_manual_action: false,
+            current_version: Some("1".into()),
+            new_version: Some("2".into()),
+            installed_size: None,
+            download_size: None,
+            architecture: Some("amd64".into()),
+            is_security: true,
+            is_important: true,
+        };
+        let mut system = state.clone();
+        system.name = "system-lib".into();
+        let mut packages = vec![state, system];
+        classify_packages(&repository_entries(index()), &mut packages);
+        assert!(packages[0].aoska_manageable);
+        assert!(!packages[0].is_system);
+        assert_eq!(
+            packages[0].catalog_name.as_deref(),
+            Some("sample-repository-app")
+        );
+        assert_eq!(packages[0].name, "sample-app:amd64");
+        assert!(packages[0].is_security && packages[0].is_important);
+        assert!(!packages[1].aoska_manageable);
+        assert!(packages[1].is_system);
+        assert!(packages[1].catalog_name.is_none());
+        classify_packages(&[], &mut packages);
+        assert!(packages
+            .iter()
+            .all(|pkg| pkg.is_system && !pkg.aoska_manageable));
     }
 }

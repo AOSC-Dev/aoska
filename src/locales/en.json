@@ -66,7 +66,13 @@
     "updateTopic": "Update this topic",
     "securityUpdate": "Security update",
     "packageCount": "{count} upgradable packages",
-    "unresolvedTopic": "The complete package list for this topic is unavailable. Use Update all at the top to review the full transaction plan."
+    "unresolvedTopic": "The complete package list for this topic is unavailable. Use Update all at the top to review the full transaction plan.",
+    "fullUpgrade": "Upgrade the entire system",
+    "systemSoftware": "System software",
+    "systemReadOnly": "This group is read-only and lists pending system updates. System packages are updated through a full system upgrade or an application dependency transaction.",
+    "systemCandidates": "View {count} pending system packages",
+    "systemTopicNotice": "This topic includes system or unclassified packages. Use “Upgrade the entire system”.",
+    "updateImportantApps": "Update important apps"
   },
   "appBanner": {
     "install": "install"
@@ -80,7 +86,8 @@
     "searchResults": "Search results",
     "resultCount": "{count} results",
     "emptySearch": "No matching packages found.",
-    "emptyCatalog": "No packages to show."
+    "emptyCatalog": "No packages to show.",
+    "systemPackage": "System software · Managed by the system"
   },
   "detail": {
     "retryCatalog": "Retry catalog",
@@ -169,7 +176,8 @@
     },
     "previousScreenshot": "Previous screenshot",
     "nextScreenshot": "Next screenshot",
-    "selectScreenshot": "View screenshot {number}"
+    "selectScreenshot": "View screenshot {number}",
+    "systemReadOnly": "This software is managed by the system and has no application detail page. It is updated through a full system upgrade or an application dependency transaction."
   },
   "tags": {
     "unofficial": {

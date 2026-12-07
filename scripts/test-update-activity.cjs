@@ -11,6 +11,11 @@ async function runUpdateActivityTests(out) {
     activityTitle
   } = require(path.join(out, 'utils/updateActivity.js'));
 
+  const forwarded = [];
+  const trackedUpdate = trackPackageManager({ startUpdate: async (...args) => { forwarded.push(args); return { id: 'full', operation: 'update', packages: [] }; } }, createUpdateActivity());
+  await trackedUpdate.startUpdate([], true);
+  assert.deepEqual(forwarded, [[[], true]]);
+
   let now = Date.parse('2026-11-17T00:00:00Z');
   const activity = createUpdateActivity(undefined, () => now);
   let state = 'running';

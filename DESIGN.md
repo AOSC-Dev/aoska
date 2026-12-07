@@ -3,7 +3,7 @@
 ## Source of truth
 
 - Status: Draft
-- Last refreshed: 2026-12-03 (responsive behavior, system appearance and control icons)
+- Last refreshed: 2026-12-08 (maintained applications and read-only system software)
 - Primary product surfaces:
   - Home / recommendations.
   - Category, view-all, and search-result browsing.
@@ -17,7 +17,7 @@
   - Current shared/page components under `src/components/`.
   - Current theme tokens in `src/assets/styles/variables.css`.
   - The amo D-Bus integration behind `src-tauri/src/command.rs` and the frontend `PackageManagerClient`.
-  - Intended catalog repository `https://github.com/AOSC-Dev/aosc-os-asmr` (`aosc-os-asmr`), currently present locally as an empty repository skeleton.
+  - Catalog repository `https://github.com/AOSC-Dev/aosc-os-asmr` (`aosc-os-asmr`), which combines ABBS defaults with handwritten application overlays.
   - Current integration contract: `docs/rfc/RFC-0002.md` and `gov/adr/ADR-0002-*`; these supersede the omactl drafts.
   - [amo 0.6.1 D-Bus interface](https://github.com/AOSC-Dev/amo/tree/v0.6.1), checked against the installed test-machine service.
 
@@ -48,7 +48,10 @@
   - The installed tab contains repository-managed applications present in the ASMR catalog, with an explicit catalog scope and independent loading errors.
   - Installed state comes from amo; desktop launchability comes from registered Desktop Entries. Optional `desktop_id` metadata selects nonstandard entry IDs. Launch runs with user privileges through GIO.
   - Updates show TUM important topics first, with their notices and package groups, followed by ordinary packages. Security updates are a subset of TUM important updates.
-  - Counts use unique upgradable package keys. Each topic and each section can request a preview for its explicit package selection. Global update-all requests a full upgrade.
+  - ASMR derives `entry_type` from handwritten application overlays. Only `application` entries have application details and direct management controls; generated `system-package` entries remain searchable summaries. Missing or unknown classification is read-only.
+  - Counts use unique upgradable package keys. Maintained applications can request selected updates. System software appears in a read-only virtual group with pending updates and TUM notices; it has no per-package selection, detail page, install, remove, or update action.
+  - A full system upgrade is an explicit request, separate from a selected application update. Empty application selections are rejected. Topics containing system or unclassified packages direct users to a full upgrade.
+  - Target restrictions apply to the user's requested packages. The complete dependency transaction from amo, including system package changes, remains visible for confirmation and is submitted without removing dependencies.
   - An empty or unusable TUM response leaves unmatched packages unclassified. The interface states this and continues to allow updates.
   - Save only successful refresh/update times observed by aoska. Labels refer to checks or updates made through aoska, including a 14-day reminder; they do not claim a system-wide history.
   - Running, completed, failed, and unknown observation states stay distinct. Retry actions preserve their meaning: checking again never silently starts a full upgrade.
@@ -314,9 +317,9 @@
 
 - [ ] What is the canonical ASMR catalog schema for app source labels such as `官方安装包`, `官方下载页面`, `Flathub`, `安同 OS 软件仓库`, and `Snapcraft`?
 - [ ] Which source types are installable directly by aoska, and which require a `下载页面` or manual operation?
-- [ ] What exact package grouping defines `系统更新` versus ordinary `软件更新`?
+- [x] Maintained ASMR applications are manageable; generated package entries belong to the read-only system software group. TUM and security classification remain independent of this boundary.
 - [ ] When will amo expose complete installed-package inventory and storage statistics, and how will estimated values be identified?
 - [ ] What are the final icon assets for dark mode flags and toolbar controls?
-- [ ] Should the update page support uninstalling software that was not originally installed by aoska? If yes, what confirmation copy is required?
+- [x] Repository applications with maintained metadata can be removed regardless of which client installed them. System package entries remain read-only.
 - [ ] What is the minimum supported window size?
 - [ ] Should `搜索结果` be a real route distinct from category/view-all, or a state of the current listing page?

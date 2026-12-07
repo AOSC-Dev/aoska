@@ -66,7 +66,13 @@
     "updateTopic": "更新此主题",
     "securityUpdate": "安全更新",
     "packageCount": "涉及 {count} 个可更新软件包",
-    "unresolvedTopic": "此主题的完整软件包清单暂不可用。请使用页面顶部“更新全部”查看完整事务计划。"
+    "unresolvedTopic": "此主题的完整软件包清单暂不可用。请使用页面顶部“更新全部”查看完整事务计划。",
+    "fullUpgrade": "升级整个系统",
+    "systemSoftware": "系统软件",
+    "systemReadOnly": "此组只读，仅展示待更新的系统软件。系统软件会随全量升级或应用所需的依赖事务更新。",
+    "systemCandidates": "查看 {count} 个待更新系统软件包",
+    "systemTopicNotice": "此更新组包含系统软件或尚未确认的包，请使用“升级整个系统”。",
+    "updateImportantApps": "更新重要应用"
   },
   "appBanner": {
     "install": "安装"
@@ -80,7 +86,8 @@
     "searchResults": "搜索结果",
     "resultCount": "{count} 个结果",
     "emptySearch": "没有找到匹配的软件包。",
-    "emptyCatalog": "暂无可显示的软件包。"
+    "emptyCatalog": "暂无可显示的软件包。",
+    "systemPackage": "系统软件 · 由系统管理"
   },
   "detail": {
     "retryCatalog": "重试目录",
@@ -169,7 +176,8 @@
     },
     "previousScreenshot": "上一张截图",
     "nextScreenshot": "下一张截图",
-    "selectScreenshot": "查看第 {number} 张截图"
+    "selectScreenshot": "查看第 {number} 张截图",
+    "systemReadOnly": "此软件由系统管理，不提供应用详情。系统软件会随全量升级或应用依赖事务更新。"
   },
   "tags": {
     "unofficial": {

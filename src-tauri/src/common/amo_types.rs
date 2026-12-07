@@ -93,6 +93,9 @@ pub struct PmPackage {
     pub upgradable: bool,
     pub openable: bool,
     pub aoska_manageable: bool,
+    pub is_system: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalog_name: Option<String>,
     pub requires_manual_action: bool,
     pub current_version: Option<String>,
     pub new_version: Option<String>,

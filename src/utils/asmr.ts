@@ -1,9 +1,12 @@
 type Locales<T> = Record<string, T>;
+export class CatalogReadOnlyError extends Error {}
 type Caption = { title: string; subtitle?: string };
 type AppText = { name: string; summary?: string; description_markdown?: string };
 type Target = { app?: string; collection?: string; url?: string };
 type App = {
   id: string;
+  entry_type?: string;
+  visibility?: string;
   default_locale: string;
   locales: Locales<AppText>;
   icon?: string | null;
@@ -98,6 +101,7 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
     const text = localized(app.locales, locale, app.default_locale);
     return {
       id: app.id,
+      entryType: app.entry_type === 'application' ? 'application' as const : 'system-package' as const,
       name: text.name,
       summary: text.summary,
       icon: app.icon ? catalogUrl(root, app.icon) : undefined,
@@ -105,7 +109,16 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
   }
 
   async function detail(id: string, locale: string) {
-    const app = await read<Detail>(appPath(id));
+    const path = appPath(id);
+    const index = await read<Index>('index.json');
+    const entry = index.apps.find(app => app.id === id);
+    if (entry && entry.entry_type !== 'application') {
+      throw new CatalogReadOnlyError('Application details are unavailable for system packages');
+    }
+    const app = await read<Detail>(path);
+    if (app.entry_type !== 'application') {
+      throw new CatalogReadOnlyError('Application details require a maintained ASMR application');
+    }
     if (app.id !== id) throw new Error('Unexpected ASMR app ID: ' + app.id);
     const text = localized(app.locales, locale, app.default_locale);
     const packageNames = app.external
@@ -134,12 +147,21 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
 
   async function homepage(locale: string) {
     const index = await read<Index>('index.json');
+    const apps = new Map(index.apps.map(app => [app.id, app]));
     const home = await read<Homepage>(index.homepage);
-    const banners: CatalogBanner[] = (home.banners ?? (home.hero ? [home.hero] : [])).map(banner => ({
-      ...localized(banner.locales, locale, index.default_locale),
-      target: banner.target,
-      image: catalogUrl(root, banner.image),
-    }));
+    const banners: CatalogBanner[] = [];
+    for (const banner of home.banners ?? (home.hero ? [home.hero] : [])) {
+      if (banner.target.app) {
+        const app = apps.get(banner.target.app);
+        if (app && app.entry_type !== 'application') continue;
+        if (!app) await detail(banner.target.app, locale);
+      }
+      banners.push({
+        ...localized(banner.locales, locale, index.default_locale),
+        target: banner.target,
+        image: catalogUrl(root, banner.image),
+      });
+    }
     const featuredIds = [...new Set(banners.flatMap(({ target }) =>
       target.collection && target.collection !== home.essentials ? [target.collection] : [],
     ))];
@@ -147,7 +169,6 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
       home.essentials || featuredIds.length
         ? (await read<{ collections: Collection[] }>('collections.json')).collections
         : [];
-    const apps = new Map(index.apps.map((app) => [app.id, app]));
     async function collection(id: string) {
       const entry = collections.find((c) => c.id === id);
       if (!entry) throw new Error('Unknown ASMR collection: ' + id);
@@ -157,6 +178,9 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
         apps: await Promise.all(
           entry.apps.map((appId) => {
             const app = apps.get(appId);
+            if (app && app.entry_type !== 'application') {
+              throw new Error('ASMR collections require maintained applications');
+            }
             return app ? card(app, locale) : detail(appId, locale);
           }),
         ),
@@ -178,7 +202,7 @@ export function createAsmrCatalog(address: string, loadJson = httpJson) {
 
   async function cards(locale: string) {
     const index = await read<Index>('index.json');
-    return index.apps.map((app) => ({
+    return index.apps.filter(app => app.visibility === undefined || app.visibility === 'listed').map((app) => ({
       ...card(app, locale), categories: app.categories,
       searchTerms: [...(app.aliases ?? []), ...(app.keywords ?? []), ...Object.values(app.locales)
         .flatMap(text => [text.name, text.summary ?? ''])],

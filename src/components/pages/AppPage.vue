@@ -73,6 +73,9 @@
       </aside>
     </div>
   </section>
+  <p v-else-if="catalogReadOnly" role="status" class="catalog-status">
+    {{ $t('detail.systemReadOnly') }}
+  </p>
   <p v-else-if="catalogError" role="alert" class="catalog-status package-error">
     {{ catalogError }} <button type="button" @click="loadCatalog">{{ $t('detail.retryCatalog') }}</button>
   </p>
@@ -87,6 +90,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { getCatalogDetail, type CatalogDetail } from '../../utils/asmrClient';
+import { CatalogReadOnlyError } from '../../utils/asmr';
 import { launchCatalogApp, openExternalPage } from '../../utils/desktopClient';
 import { getPackageManager } from '../../utils/pmClient';
 import { usePackageOperation } from '../../utils/usePackageOperation';
@@ -105,6 +109,7 @@ const selectedPackage = ref('');
 const packageState = ref<PmPackageState | null>(null);
 const capabilities = ref<PmCapabilities | null>(null);
 const catalogError = ref('');
+const catalogReadOnly = ref(false);
 const stateError = ref('');
 const actionError = ref('');
 const website = computed(() => detail.value?.homepage ?? packageState.value?.homepage);
@@ -117,6 +122,7 @@ async function loadCatalog() {
   detail.value = null;
   selectedPackage.value = '';
   catalogError.value = '';
+  catalogReadOnly.value = false;
   actionError.value = '';
   try {
     const result = await getCatalogDetail(id, language);
@@ -124,7 +130,10 @@ async function loadCatalog() {
     detail.value = result;
     selectedPackage.value = result.packageNames[0] ?? '';
   } catch (cause) {
-    if (id === appId.value && language === locale.value) catalogError.value = String(cause);
+    if (id === appId.value && language === locale.value) {
+      catalogReadOnly.value = cause instanceof CatalogReadOnlyError;
+      catalogError.value = String(cause);
+    }
   }
 }
 
@@ -155,7 +164,7 @@ async function handlePackageAction(action: PackagePrimaryAction) {
     try { await launchCatalogApp(appId.value, selectedPackage.value); } catch (cause) { actionError.value = String(cause); }
     return;
   }
-  if (operationBusy.value || !packageState.value || !selectedPackage.value) return;
+  if (operationBusy.value || !packageState.value?.aoskaManageable || packageState.value.isSystem || !selectedPackage.value) return;
   if (action !== 'install' && action !== 'update' && action !== 'remove') return;
   const capability = action === 'update' ? 'upgrade.selected' : action;
   if (!capabilities.value?.capabilities.includes(`run.${capability}.v1`) || !capabilities.value.capabilities.includes(`plan.${capability}.v1`)) {

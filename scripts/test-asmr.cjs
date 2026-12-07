@@ -27,6 +27,7 @@ exports.runCatalogTests = async function runCatalogTests(outDir) {
   const caption = { en: { title: 'Guide' }, 'zh-CN': { title: '指南' } };
   const card = {
     id: 'editor',
+    entry_type: 'application',
     default_locale: 'en',
     locales: { en: { name: 'Editor' } },
     icon: null,
@@ -78,7 +79,7 @@ exports.runCatalogTests = async function runCatalogTests(outDir) {
   const home = await catalog.homepage('zh');
   assert.deepEqual(
     requests,
-    ['index.json', 'editorial/home.json', 'collections.json', 'apps/unlisted.json'].map((p) => root + p),
+    ['index.json', 'editorial/home.json', 'collections.json', 'index.json', 'apps/unlisted.json'].map((p) => root + p),
   );
   assert.equal(home.banners.length, 1);
   assert.equal(home.banners[0].image, root + 'banners/feature.svg');
@@ -118,6 +119,24 @@ exports.runCatalogTests = async function runCatalogTests(outDir) {
   assert.deepEqual(empty.banners, []);
   assert.equal(empty.essentials, null);
   assert.deepEqual(empty.guides.items, []);
+  assert.equal(cards[0].entryType, 'application');
+  for (const type of ['system-package', undefined, 'future-type']) {
+    files['index.json'].apps.push({ ...card, id: 'readonly', entry_type: type });
+    const before = requests.length;
+    await assert.rejects(catalog.detail('readonly', 'en'));
+    assert.ok(!requests.slice(before).some(url => url.endsWith('apps/readonly.json')));
+    files['index.json'].apps.pop();
+    files['apps/unlisted.json'].entry_type = type;
+    await assert.rejects(catalog.detail('unlisted', 'en'));
+  }
+  files['apps/unlisted.json'].entry_type = 'application';
+  files['editorial/home.json'] = { guides: { items: [] }, essentials: null, banners: [{ target: { app: 'unlisted' }, image: 'banner.svg', locales: caption }] };
+  assert.equal((await catalog.homepage('en')).banners.length, 1);
+  for (const visibility of ['unlisted', 'hidden']) {
+    files['index.json'].apps.push({ ...card, id: 'non-listed', visibility });
+    assert.ok(!(await catalog.cards('en')).some(app => app.id === 'non-listed'));
+    files['index.json'].apps.pop();
+  }
   files['index.json'].schema_version = 2;
   await assert.rejects(catalog.homepage('en'), /Unsupported ASMR schema/);
   console.log('ASMR catalog mock tests passed');

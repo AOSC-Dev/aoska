@@ -143,6 +143,7 @@ function sortedPackages(packages: PmPackageRecord[]): PmPackageRecord[] {
 }
 
 function packageAction(pkg: PmPackageRecord): PackagePrimaryAction {
+  if (!pkg.aoskaManageable || pkg.isSystem) return 'none';
   if (pkg.requiresManualAction) return 'manual';
   if (!pkg.installed) return 'install';
   if (pkg.upgradable) return 'update';
@@ -151,6 +152,7 @@ function packageAction(pkg: PmPackageRecord): PackagePrimaryAction {
 }
 
 function packageSecondaryActions(pkg: PmPackageRecord): PackagePrimaryAction[] {
+  if (!pkg.aoskaManageable || pkg.isSystem) return [];
   const actions: PackagePrimaryAction[] = [];
   if (pkg.homepage) actions.push('download');
   if (pkg.installed && pkg.openable) actions.push('open');
@@ -175,6 +177,23 @@ export function createStubPackageManager({
   const operations = new Map<string, StubOperation>();
   let operationId = 1;
 
+  function applicationTargets(requested: string[], operation: PackageOperationKind): string[] {
+    const packages = requirePackages(requested, operation);
+    for (const name of packages) {
+      const pkg = stubPackages.find(item => item.name === name || item.packageName === name);
+      if (!pkg?.aoskaManageable || pkg.isSystem) throw new Error('System packages are read-only');
+    }
+    return packages;
+  }
+
+  function updateTargets(requested: string[], fullUpgrade: boolean): string[] {
+    if (fullUpgrade) {
+      if (requested.length) throw new Error('A full system upgrade cannot select individual packages');
+      return stubPackages.filter(pkg => pkg.upgradable).map(pkg => pkg.name);
+    }
+    return applicationTargets(requested, 'update');
+  }
+
   function makeOperation(operation: PackageOperationKind, requested: string[]): PmOperationStart {
     const packages = requirePackages(requested, operation);
     const unknown = packages.find(name => !stubPackages.some(pkg => pkg.name === name));
@@ -197,16 +216,13 @@ export function createStubPackageManager({
     return { id, operation, packages: clone(packages), startedAt };
   }
 
-  function plan(kind: PmOperationPlan['operation'], requested: string[]): PmOperationPlan {
-    const names = kind === 'update' && !requested.length
-      ? stubPackages.filter(pkg => pkg.upgradable).map(pkg => pkg.name)
-      : requested;
-    const packages = requirePackages(names, kind);
+  function plan(kind: PmOperationPlan['operation'], requested: string[], fullUpgrade = false): PmOperationPlan {
+    const packages = kind === 'update' ? updateTargets(requested, fullUpgrade) : applicationTargets(requested, kind);
     const entries = packages.map(name => {
       const pkg = stubPackages.find(item => item.name === name);
       return { name, currentVersion: pkg?.currentVersion, newVersion: pkg?.newVersion, downloadSize: pkg?.downloadSize };
     });
-    return { operation: kind, packages: requested, install: kind === 'remove' ? [] : entries,
+    return { operation: kind, packages: requested, fullUpgrade, install: kind === 'remove' ? [] : entries,
       remove: kind === 'remove' ? entries : [], totalDownloadSize: kind === 'remove' ? 0 : entries.reduce((sum, pkg) => sum + (pkg.downloadSize ?? 0), 0), diskSizeDelta: 0 };
   }
 
@@ -349,20 +365,20 @@ export function createStubPackageManager({
       };
     },
 
-    async planUpdate(packages) { return plan('update', packages); },
+    async planUpdate(packages, fullUpgrade = false) { return plan('update', packages, fullUpgrade); },
     async planInstall(packages) { return plan('install', packages); },
     async planRemove(packages) { return plan('remove', packages); },
 
-    async startUpdate(packages: string[]): Promise<PmOperationStart> {
-      return makeOperation('update', packages.length > 0 ? packages : stubPackages.filter((pkg) => pkg.upgradable).map((pkg) => pkg.name));
+    async startUpdate(packages: string[], fullUpgrade = false): Promise<PmOperationStart> {
+      return makeOperation('update', updateTargets(packages, fullUpgrade));
     },
 
     async startInstall(packages: string[]): Promise<PmOperationStart> {
-      return makeOperation('install', packages);
+      return makeOperation('install', applicationTargets(packages, 'install'));
     },
 
     async startRemove(packages: string[]): Promise<PmOperationStart> {
-      return makeOperation('remove', packages);
+      return makeOperation('remove', applicationTargets(packages, 'remove'));
     },
 
     async startRefresh(): Promise<PmOperationStart> {

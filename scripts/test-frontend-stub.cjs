@@ -43,9 +43,9 @@ async function runFrontendTests(outDir) {
     throw new Error('unsupported test command: ' + command);
   });
   const unknownPackage = await createTauriPackageManager(async () => ({ packages: [{ name: 'missing', installed: false, upgradable: false, aoskaManageable: false, requiresManualAction: true }] })).packageState('missing');
-  assert.equal(unknownPackage.action.primary, 'manual');
+  assert.equal(unknownPackage.action.primary, 'none');
   assert.ok(unknownPackage.action.disabledReason);
-  const multiarch = await createTauriPackageManager(async () => ({ packages: [{ name: 'libc:arm64', name_without_arch: 'libc', displayName: 'libc', installed: true, upgradable: true }] })).listUpdates();
+  const multiarch = await createTauriPackageManager(async () => ({ packages: [{ name: 'libc:arm64', name_without_arch: 'libc', displayName: 'libc', installed: true, upgradable: true, aoskaManageable: true }] })).listUpdates();
   assert.equal(multiarch.packages[0].name, 'libc:arm64');
   assert.deepEqual(selectedPackageNames(multiarch.packages, new Set(['libc:arm64'])), ['libc:arm64']);
   assert.equal(operationHeading('install', 'unknown', 'zh'), '无法确认操作状态');
@@ -93,7 +93,7 @@ async function runFrontendTests(outDir) {
       await assert.rejects(invalidCatalog.listCatalogInstalled(), /catalog|package|installed|name/i);
     }
     const validCatalog = createTauriPackageManager(async () => ({ packages: [{
-      name: 'firefox:amd64', installed: true, catalogName: 'firefox', icon: 'https://example.org/firefox.png',
+      name: 'firefox:amd64', installed: true, aoskaManageable: true, catalogName: 'firefox', icon: 'https://example.org/firefox.png',
     }] }));
     assert.equal((await validCatalog.listCatalogInstalled()).packages[0].name, 'firefox:amd64');
   }
@@ -282,6 +282,37 @@ async function runFrontendTests(outDir) {
 
   const pm = createStubPackageManager();
 
+  for (const action of ['planInstall', 'startInstall', 'planRemove', 'startRemove', 'planUpdate', 'startUpdate']) {
+    await assert.rejects(pm[action](['aosc-os-base']));
+  }
+  await assert.rejects(pm.planUpdate([]));
+  await assert.rejects(pm.startUpdate([]));
+  await assert.rejects(pm.planUpdate(['wechat'], true));
+  await assert.rejects(pm.startUpdate(['wechat'], true));
+  assert.ok((await pm.planUpdate([], true)).install.some(pkg => pkg.name === 'aosc-os-base'));
+  const updateCalls = [];
+  const updateAdapter = createTauriPackageManager(async (command, args) => {
+    updateCalls.push({ command, args });
+    return { id: 'full-update', operation: 'update', packages: [], install: [], remove: [] };
+  });
+  await updateAdapter.planUpdate([], true);
+  await updateAdapter.startUpdate([], true);
+  assert.ok(updateCalls.every(call => call.args.fullUpgrade === true));
+  const countBeforeInvalid = updateCalls.length;
+  await assert.rejects(updateAdapter.planUpdate([]));
+  await assert.rejects(updateAdapter.startUpdate([]));
+  await assert.rejects(updateAdapter.planUpdate(['wechat'], true));
+  await assert.rejects(updateAdapter.startUpdate(['wechat'], true));
+  assert.equal(updateCalls.length, countBeforeInvalid);
+  const defaultReadonly = await createTauriPackageManager(async () => ({ packages: [{ name: 'system', installed: true, upgradable: true }] })).packageState('system');
+  assert.equal(defaultReadonly.aoskaManageable, false);
+  assert.equal(defaultReadonly.isSystem, true);
+  assert.equal(defaultReadonly.action.primary, 'none');
+  assert.deepEqual(defaultReadonly.action.secondary, []);
+  const manual = await createTauriPackageManager(async () => ({ packages: [{ name: 'manual', aoskaManageable: true, requiresManualAction: true }] })).packageState('manual');
+  assert.equal(manual.action.primary, 'manual');
+  assert.deepEqual(selectedPackageNames([{ name: 'system', aoskaManageable: true, isSystem: true }], new Set(['system'])), []);
+
   const capabilities = await pm.capabilities();
   assert.equal(capabilities.kind, 'stub');
   assert.ok(capabilities.capabilities.includes('stub.backend.v1'));
@@ -323,7 +354,7 @@ async function runFrontendTests(outDir) {
 
   const selection = new Set(['wechat']);
   assert.deepEqual(selectedPackageNames(updates.packages, selection), ['wechat']);
-  assert.deepEqual(batchActionState('update', updates.packages, new Set()), { enabled: true, count: updates.packages.length });
+  assert.deepEqual(batchActionState('update', updates.packages, new Set()), { enabled: true, count: 1 });
   assert.deepEqual(batchActionState('remove', updates.packages, new Set()), { enabled: false, count: 0 });
   assert.deepEqual(batchActionState('update', [], new Set()), { enabled: false, count: 0 });
   assert.deepEqual(batchActionState('update', updates.packages, selection), { enabled: true, count: 1 });
@@ -350,7 +381,7 @@ async function runFrontendTests(outDir) {
   await launchDesktopApplication('editor-suite', false, async (...args) => { launchCalls.push(args); }, 'editor-gui');
   assert.deepEqual(launchCalls.at(-1), ['app_launch', {catalogName:'editor-suite', packageName:'editor-gui'}]);
   await assert.rejects(launchDesktopApplication('firefox', true, async () => { throw new Error('must not invoke'); }), /浏览器预览/);
-  const catalogPm = { ...pm, capabilities: async () => ({kind:'tauri',capabilities:['query.catalog-installed.v1']}), listInstalled: async () => { throw new Error('must not enumerate system'); }, listCatalogInstalled: async () => ({packages:[{name:'firefox:amd64',installed:true},{name:'firefox:amd64',installed:true},{name:'absent',installed:false}]}) };
+  const catalogPm = { ...pm, capabilities: async () => ({kind:'tauri',capabilities:['query.catalog-installed.v1']}), listInstalled: async () => { throw new Error('must not enumerate system'); }, listCatalogInstalled: async () => ({packages:[{name:'firefox:amd64',installed:true,aoskaManageable:true},{name:'firefox:amd64',installed:true,aoskaManageable:true},{name:'absent',installed:false}]}) };
   const catalogInventory = await loadPackageInventory(catalogPm);
   assert.equal(catalogInventory.installedScope, 'catalog');
   assert.equal(catalogInventory.installed.length, 1);
@@ -368,7 +399,7 @@ async function runFrontendTests(outDir) {
     });
     assert.equal(systemCalls, 1);
     assert.equal(systemInventory.installedScope, 'system');
-    assert.deepEqual(systemInventory.installed.map(pkg => pkg.name), ['system-tool']);
+    assert.deepEqual(systemInventory.installed.map(pkg => pkg.name), []);
     assert.equal(systemInventory.installedError, undefined);
   }
   await fallsBackToSystemInventoryOnlyWhenAdvertised();
