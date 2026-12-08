@@ -23,7 +23,6 @@
         <div v-if="detail.screenshots.length" class="image-container">
           <ImageCarousel :images="detail.screenshots" />
         </div>
-        <p v-else class="missing-media" role="status">{{ $t('detail.missingScreenshots') }}</p>
         <p v-if="detail.description" class="description">{{ detail.description }}</p>
       </div>
       <aside class="down-right">
@@ -31,14 +30,12 @@
           <p>{{ $t('detail.downloadNotice') }}</p>
           <button type="button" @click="openPage(detail.downloadUrl!)">{{ $t('detail.download') }}</button>
         </div>
-        <div class="flags">
+        <div v-if="visibleDisclosureFields.length || ['third-party', 'community'].includes(detail.publisherRelationship ?? '')" class="flags">
           <SoftwareFlags
             v-if="detail.publisherRelationship === 'third-party' || detail.publisherRelationship === 'community'"
             field="publisherRelationship" :value="detail.publisherRelationship"
           />
-          <template v-for="field in disclosureFields" :key="field">
-            <SoftwareFlags v-if="detail.disclosures[field]" :field="field" :value="detail.disclosures[field]!" />
-          </template>
+          <SoftwareFlags v-for="field in visibleDisclosureFields" :key="field" :field="field" :value="detail.disclosures[field]!" />
         </div>
         <p v-for="(note, index) in detail.disclosures.notes" :key="index">{{ note }}</p>
         <dl class="info">
@@ -63,10 +60,6 @@
         </dl>
         <div class="btns">
           <button v-if="website" type="button" @click="openPage(website)">{{ $t('detail.website') }}</button>
-          <button
-            v-if="packageState && packageState.action.primary !== 'none' && packageState.action.primary !== 'manual'"
-            type="button" :disabled="operationBusy" @click="handlePackageAction(packageState.action.primary)"
-          >{{ actionLabel(packageState.action.primary, locale) }}</button>
           <button v-if="detail.downloadUrl && detail.packageNames.length" type="button" @click="openPage(detail.downloadUrl)">{{ $t('detail.download') }}</button>
         </div>
         <button class="report-link" type="button" @click="reportIssue">{{ $t('detail.report') }}</button>
@@ -94,7 +87,6 @@ import { CatalogReadOnlyError } from '../../utils/asmr';
 import { launchCatalogApp, openExternalPage } from '../../utils/desktopClient';
 import { getPackageManager } from '../../utils/pmClient';
 import { usePackageOperation } from '../../utils/usePackageOperation';
-import { actionLabel } from '../../utils/pmPresentation';
 import type { PackagePrimaryAction, PmPackageState, PmCapabilities } from '../../types/pm';
 import ImageCarousel from '../share/ImageCarousel.vue';
 import OperationDialog from '../share/OperationDialog.vue';
@@ -114,6 +106,10 @@ const stateError = ref('');
 const actionError = ref('');
 const website = computed(() => detail.value?.homepage ?? packageState.value?.homepage);
 const disclosureFields = ['availability', 'runtime', 'telemetry', 'service', 'support'] as const;
+const visibleDisclosureFields = computed(() => disclosureFields.filter(field => {
+  const value = detail.value?.disclosures[field];
+  return value && value !== 'unknown';
+}));
 const { plan, activeOperation, submitting, locked: operationBusy, error: operationError, prepare, confirm, finished, close } = usePackageOperation(loadPackageState);
 
 async function loadCatalog() {
@@ -196,11 +192,9 @@ function reportIssue() {
 .info dd { margin: 0; overflow-wrap: anywhere; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .btns button { flex: 1; min-width: 128px; }
-.btns button:disabled { opacity: .55; cursor: default; }
 .download-notice { padding: 14px 16px; border: 1px solid var(--color-warning-border); border-radius: var(--radius-card); background: var(--color-warning); }
 .download-notice p { line-height: 1.5; margin-bottom: 12px; }
 .download-notice button { min-width: 128px; padding: 6px 12px; color: var(--color-text); background: var(--color-button-grey); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
-.missing-media { display: grid; place-items: center; min-height: 72px; border: 1px dashed var(--color-border); border-radius: var(--radius-card); color: var(--color-text-muted); }
 .report-link { align-self: flex-end; color: var(--color-text-muted); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
 .btns button, .package-picker select { padding: 6px 12px; background: var(--color-button-grey); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
 .package-picker { margin: 0 20px; }

@@ -1,0 +1,143 @@
+{
+  "packages": [
+    {
+      "name": "firefox",
+      "installed": true,
+      "upgradable": true,
+      "currentVersion": "159.0",
+      "newVersion": "161.0",
+      "installedSize": 359075840,
+      "candidateInstalledSize": 363823104,
+      "downloadSize": 155244402
+    },
+    {
+      "name": "vlc",
+      "installed": false,
+      "upgradable": false,
+      "newVersion": "3.0.24",
+      "candidateInstalledSize": 68071424,
+      "downloadSize": 18234572
+    },
+    {
+      "name": "gimp",
+      "installed": false,
+      "upgradable": false,
+      "newVersion": "3.2.4-1",
+      "candidateInstalledSize": 133746688,
+      "downloadSize": 33490476
+    },
+    {
+      "name": "glibc",
+      "installed": true,
+      "upgradable": true,
+      "currentVersion": "1:2.44-1",
+      "newVersion": "1:2.44-2",
+      "candidateInstalledSize": 292798464,
+      "downloadSize": 72627250,
+      "installedSize": 292798464
+    }
+  ],
+  "applications": [
+    {
+      "id": "firefox",
+      "package_names": [
+        "firefox"
+      ],
+      "categories": [
+        "office"
+      ],
+      "name": "Firefox",
+      "summary": "网页浏览器",
+      "description": "Firefox 是开放源代码的网页浏览器。",
+      "publisher": "Mozilla",
+      "homepage": "https://www.mozilla.org/firefox/",
+      "icon": "packages/firefox/assets/logo.png",
+      "screenshots": []
+    },
+    {
+      "id": "vlc",
+      "package_names": [
+        "vlc"
+      ],
+      "categories": [
+        "video"
+      ],
+      "name": "VLC",
+      "summary": "多媒体播放器",
+      "description": "VLC 可播放本地音视频和网络媒体流。",
+      "publisher": "VideoLAN",
+      "homepage": "https://www.videolan.org/vlc/",
+      "icon": "packages/vlc/assets/logo.png",
+      "screenshots": []
+    },
+    {
+      "id": "gimp",
+      "package_names": [
+        "gimp"
+      ],
+      "categories": [
+        "creating"
+      ],
+      "name": "GIMP",
+      "summary": "图像编辑器",
+      "description": "GIMP 提供图像编辑和绘图工具。",
+      "publisher": "GIMP",
+      "homepage": "https://www.gimp.org/",
+      "icon": "packages/gimp/assets/logo.png",
+      "screenshots": []
+    }
+  ],
+  "topics": [
+    {
+      "manifest_name": "system-runtime",
+      "name": {
+        "default": "系统运行库更新",
+        "zh_CN": "系统运行库更新",
+        "en": "System runtime update"
+      },
+      "is_security": false,
+      "package_names": [
+        "glibc"
+      ]
+    }
+  ],
+  "dependencies": {
+    "firefox": [
+      "glibc"
+    ],
+    "vlc": [
+      "glibc"
+    ]
+  },
+  "homepage": {
+    "banners": [
+      "firefox",
+      "vlc"
+    ],
+    "essentials": [
+      "firefox",
+      "vlc",
+      "gimp"
+    ],
+    "guides": {
+      "more_url": "https://wiki.aosc.io/zh/",
+      "items": [
+        {
+          "id": "installation",
+          "date": "2026-11-20",
+          "url": "https://wiki.aosc.io/zh/aosc-os/installation/",
+          "locales": {
+            "zh-CN": {
+              "title": "选择适合设备的安同 OS 安装方式",
+              "subtitle": "查阅系统需求、LiveKit、WSL 和手动安装指南。"
+            },
+            "en": {
+              "title": "Choose an AOSC OS installation method",
+              "subtitle": "Check system requirements and find instructions for LiveKit, WSL, or manual installation."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

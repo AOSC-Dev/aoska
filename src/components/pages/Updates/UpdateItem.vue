@@ -17,7 +17,6 @@
     <button v-if="!systemTopic" type="button" :disabled="disabled || topic.unresolved || !packages.length" @click="$emit('update', packages.map(pkg => pkg.name))">
       {{ $t('updates.updateTopic') }}
     </button>
-    <p v-else class="caution">{{ $t('updates.systemTopicNotice') }}</p>
   </article>
 </template>
 

@@ -26,10 +26,7 @@
 
     <section class="management-card">
       <header class="management-header">
-        <div>
-          <h1>{{ $t('updates.managementTitle') }}</h1>
-          <p v-if="activeTab === 'installed' && installedScope === 'catalog'" class="intro">{{ $t('updates.catalogScope') }}</p>
-        </div>
+        <h1>{{ $t('updates.managementTitle') }}</h1>
         <button class="refresh" type="button" :disabled="loading || operationBusy || (!errorMessage && !canRefresh)" @click="errorMessage ? loadPackageState() : refresh()">
           {{ $t('updates.refresh') }}
         </button>
@@ -346,12 +343,6 @@ h1 {
   line-height: 1.15;
 }
 
-.intro {
-  margin: 8px 0 0;
-  color: var(--color-text-muted);
-  font-size: 15px;
-}
-
 .refresh,
 .primary,
 .danger {
@@ -470,10 +461,10 @@ h1 {
 .group-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0 12px; }
 .group-header h2 { font-size: 24px; font-weight: 500; }
 .group-header button { padding: 0 12px; }
-.important-group { display: grid; gap: 12px; }
+.important-group, .system-group { display: grid; gap: 12px; }
 .classification-notice { color: var(--color-text-muted); margin-bottom: 12px; }
 .ordinary-group { margin-top: 24px; }
-.system-group { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
 .system-group .group-header { margin: 0; }
+.system-group .classification-notice { margin: 0; }
 .system-group summary { cursor: pointer; padding: 8px 0; }
 </style>
