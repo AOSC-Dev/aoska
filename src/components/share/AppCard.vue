@@ -1,12 +1,13 @@
 <template>
-  <button class="card" type="button">
+  <component :is="readOnly ? 'article' : 'button'" class="card" :class="{ 'read-only': readOnly }" :type="readOnly ? undefined : 'button'">
     <img v-if="image && !imageFailed" :src="image" class="app-icon" alt="" @error="imageFailed = true" />
     <span v-else class="app-icon fallback-icon" aria-hidden="true">{{ name.slice(0, 1).toLocaleUpperCase() }}</span>
     <span class="copy">
       <span class="name">{{ name }}</span>
       <span v-if="intro" class="intro">{{ intro }}</span>
+      <span v-if="readOnly" class="intro">{{ $t('pages.systemPackage') }}</span>
     </span>
-  </button>
+  </component>
 </template>
 
 <script setup lang='ts'>
@@ -15,7 +16,8 @@ import { ref, watch } from 'vue';
 const props = defineProps<{
   name: string,
   intro?: string,
-  image?: string | null
+  image?: string | null,
+  readOnly?: boolean
 }>();
 const imageFailed = ref(false);
 watch(() => props.image, () => { imageFailed.value = false; });
@@ -38,11 +40,13 @@ watch(() => props.image, () => { imageFailed.value = false; });
   transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
 }
 
-.card:hover {
+.card:not(.read-only):hover {
   border-color: var(--color-border);
   background-color: var(--color-surface-hover);
   transform: translateY(-1px);
 }
+
+.read-only { cursor: default; height: auto; min-height: 74px; }
 
 .app-icon {
   width: 52px;

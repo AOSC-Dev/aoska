@@ -56,7 +56,7 @@ const logs = ref<string[]>([]);
 const observationError = ref('');
 const canCancel = ref(false);
 const running = computed(() => Boolean(props.operation) && !isTerminalOperation(status.value?.state ?? 'pending'));
-const heading = computed(() => props.plan ? '确认软件包变更' : props.operation ? operationHeading(props.operation.operation, status.value?.state ?? 'pending', 'zh') : '');
+const heading = computed(() => props.plan ? (props.plan.fullUpgrade ? '确认系统全量升级' : '确认软件包变更') : props.operation ? operationHeading(props.operation.operation, status.value?.state ?? 'pending', 'zh') : '');
 let stop: (() => void) | undefined;
 
 async function cancel() {

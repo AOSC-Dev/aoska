@@ -71,6 +71,7 @@ function normalizePackage(raw: RawRecord, defaults: Partial<PmPackageRecord>): P
   const newVersion = optionalStringField(raw, ['new_version', 'newVersion'], defaults.newVersion);
   const installed = boolField(raw, ['installed'], defaults.installed ?? Boolean(currentVersion));
   const upgradable = boolField(raw, ['upgradable'], defaults.upgradable ?? (installed && Boolean(newVersion)));
+  const aoskaManageable = boolField(raw, ['aoska_manageable', 'aoskaManageable'], defaults.aoskaManageable ?? false);
   return {
     name,
     catalogName: optionalStringField(raw, ['catalogName', 'catalog_name']),
@@ -82,7 +83,7 @@ function normalizePackage(raw: RawRecord, defaults: Partial<PmPackageRecord>): P
     installed,
     upgradable,
     openable: boolField(raw, ['openable'], false),
-    aoskaManageable: boolField(raw, ['aoska_manageable', 'aoskaManageable'], defaults.aoskaManageable ?? true),
+    aoskaManageable,
     currentVersion,
     newVersion,
     installedSize: numberField(raw, ['installed_size', 'installedSize', 'new_size', 'size']) ?? defaults.installedSize,
@@ -91,7 +92,7 @@ function normalizePackage(raw: RawRecord, defaults: Partial<PmPackageRecord>): P
     homepage: optionalStringField(raw, ['homepage'], defaults.homepage),
     isSecurity: boolField(raw, ['is_security', 'isSecurity'], defaults.isSecurity),
     isImportant: boolField(raw, ['is_important', 'isImportant'], defaults.isImportant),
-    isSystem: boolField(raw, ['is_system', 'isSystem'], defaults.isSystem),
+    isSystem: boolField(raw, ['is_system', 'isSystem'], defaults.isSystem ?? !aoskaManageable),
     requiresManualAction: boolField(raw, ['requires_manual_action', 'requiresManualAction'], defaults.requiresManualAction),
   };
 }
@@ -117,7 +118,10 @@ function tumEntries(value: unknown): PmTumUpdateInfo[] | undefined {
 }
 
 function actionForPackage(pkg: PmPackageRecord): PmPackageState['action'] {
-  if (pkg.requiresManualAction || !pkg.aoskaManageable) {
+  if (!pkg.aoskaManageable || pkg.isSystem) {
+    return { primary: 'none', secondary: [], disabledReason: '系统软件由系统全量升级或应用依赖事务维护。' };
+  }
+  if (pkg.requiresManualAction) {
     return { primary: 'manual', secondary: [], disabledReason: '当前软件包无法通过软件中心管理，请参考官方网站手动处理。' };
   }
   if (!pkg.installed) return { primary: 'install', secondary: pkg.homepage ? ['download'] : [] };
@@ -153,6 +157,12 @@ function planFromRaw(raw: RawRecord, operation: PmOperationPlan['operation'], pa
   return { operation, packages, install: entries(raw.install), remove: entries(raw.remove),
     totalDownloadSize: numberField(raw, ['total_download_size', 'totalDownloadSize']) ?? 0,
     diskSizeDelta: numberField(raw, ['disk_size_delta', 'diskSizeDelta']) ?? 0 };
+}
+
+function validateUpdateSelection(packages: string[], fullUpgrade: boolean) {
+  if (fullUpgrade ? packages.length !== 0 : packages.length === 0) {
+    throw new Error('Choose applications or explicitly request a full system upgrade');
+  }
 }
 
 export function createTauriPackageManager(invokeCommand: InvokeFunction): PackageManagerClient {
@@ -222,8 +232,9 @@ export function createTauriPackageManager(invokeCommand: InvokeFunction): Packag
       return null;
     },
 
-    async planUpdate(packages: string[]): Promise<PmOperationPlan> {
-      return planFromRaw(await invokeCommand<RawRecord>('pm_plan_update', { packages }), 'update', packages);
+    async planUpdate(packages: string[], fullUpgrade = false): Promise<PmOperationPlan> {
+      validateUpdateSelection(packages, fullUpgrade);
+      return { ...planFromRaw(await invokeCommand<RawRecord>('pm_plan_update', { packages, fullUpgrade }), 'update', packages), fullUpgrade };
     },
     async planInstall(packages: string[]): Promise<PmOperationPlan> {
       return planFromRaw(await invokeCommand<RawRecord>('pm_plan_install', { packages }), 'install', packages);
@@ -232,8 +243,9 @@ export function createTauriPackageManager(invokeCommand: InvokeFunction): Packag
       return planFromRaw(await invokeCommand<RawRecord>('pm_plan_remove', { packages }), 'remove', packages);
     },
 
-    async startUpdate(packages: string[]): Promise<PmOperationStart> {
-      const result = await invokeCommand<unknown>('pm_start_update', { packages });
+    async startUpdate(packages: string[], fullUpgrade = false): Promise<PmOperationStart> {
+      validateUpdateSelection(packages, fullUpgrade);
+      const result = await invokeCommand<unknown>('pm_start_update', { packages, fullUpgrade });
       return operationFromRaw(result, 'update', packages);
     },
 

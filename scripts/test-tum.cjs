@@ -64,5 +64,18 @@ exports.runTumTests = async function runTumTests(outDir) {
   assert.deepEqual(state.plan.packages, ['regular:amd64']);
   await flow.confirm();
   assert.deepEqual(calls, [['regular:amd64']]);
+  const fullCalls = [];
+  const fullState = { plan: null, activeOperation: null, busy: false, submitting: false, error: '' };
+  const fullFlow = createPackageOperationFlow({
+    planUpdate: async (packages, fullUpgrade) => { fullCalls.push(['plan', packages, fullUpgrade]); return { operation: 'update', packages, install: [], remove: [] }; },
+    startUpdate: async (packages, fullUpgrade) => { fullCalls.push(['start', packages, fullUpgrade]); return { id: 'full' }; },
+  }, fullState, async () => {});
+  await fullFlow.prepare('update', []);
+  assert.ok(fullState.error);
+  assert.deepEqual(fullCalls, []);
+  await fullFlow.prepare('update', [], true);
+  assert.equal(fullState.plan.fullUpgrade, true);
+  await fullFlow.confirm();
+  assert.deepEqual(fullCalls, [['plan', [], true], ['start', [], true]]);
   console.log('TUM grouping and operation boundary tests passed');
 };

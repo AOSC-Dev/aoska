@@ -10,7 +10,7 @@ export function selectedPackageNames(
   selected: ReadonlySet<string>,
 ): string[] {
   return packages
-    .filter((pkg) => selected.has(pkg.name))
+    .filter((pkg) => pkg.aoskaManageable && !pkg.isSystem && selected.has(pkg.name))
     .map((pkg) => pkg.name);
 }
 
@@ -20,6 +20,7 @@ export function batchActionState(
   selected: ReadonlySet<string>,
 ): BatchActionState {
   const selectedCount = selectedPackageNames(packages, selected).length;
-  const count = operation === 'update' && selectedCount === 0 ? packages.length : selectedCount;
+  const count = operation === 'update' && selectedCount === 0
+    ? packages.filter(pkg => pkg.aoskaManageable && !pkg.isSystem).length : selectedCount;
   return { enabled: count > 0, count };
 }

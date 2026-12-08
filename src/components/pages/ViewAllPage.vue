@@ -18,7 +18,8 @@
         :name="app.name"
         :intro="app.summary"
         :image="app.icon"
-        @click="router.push('/app/' + encodeURIComponent(app.id))"
+        :read-only="app.entryType !== 'application'"
+        @click="app.entryType === 'application' && router.push('/app/' + encodeURIComponent(app.id))"
       />
     </div>
   </section>
@@ -50,6 +51,7 @@ const title = computed(() => {
 const packages = computed(() => {
   const query = normalizeSearchQuery(searchQuery.value);
   return (cards.value ?? []).filter(app =>
+    (app.entryType === 'application' || (!props.category && !!query)) &&
     (!props.category || app.categories.includes(props.category)) &&
     (!query || [app.id, app.name, app.summary, ...app.searchTerms].some(field => field?.toLocaleLowerCase().includes(query)))
   );

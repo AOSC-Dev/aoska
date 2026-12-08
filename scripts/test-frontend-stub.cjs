@@ -43,9 +43,9 @@ async function runFrontendTests(outDir) {
     throw new Error('unsupported test command: ' + command);
   });
   const unknownPackage = await createTauriPackageManager(async () => ({ packages: [{ name: 'missing', installed: false, upgradable: false, aoskaManageable: false, requiresManualAction: true }] })).packageState('missing');
-  assert.equal(unknownPackage.action.primary, 'manual');
+  assert.equal(unknownPackage.action.primary, 'none');
   assert.ok(unknownPackage.action.disabledReason);
-  const multiarch = await createTauriPackageManager(async () => ({ packages: [{ name: 'libc:arm64', name_without_arch: 'libc', displayName: 'libc', installed: true, upgradable: true }] })).listUpdates();
+  const multiarch = await createTauriPackageManager(async () => ({ packages: [{ name: 'libc:arm64', name_without_arch: 'libc', displayName: 'libc', installed: true, upgradable: true, aoskaManageable: true }] })).listUpdates();
   assert.equal(multiarch.packages[0].name, 'libc:arm64');
   assert.deepEqual(selectedPackageNames(multiarch.packages, new Set(['libc:arm64'])), ['libc:arm64']);
   assert.equal(operationHeading('install', 'unknown', 'zh'), '无法确认操作状态');
@@ -93,7 +93,7 @@ async function runFrontendTests(outDir) {
       await assert.rejects(invalidCatalog.listCatalogInstalled(), /catalog|package|installed|name/i);
     }
     const validCatalog = createTauriPackageManager(async () => ({ packages: [{
-      name: 'firefox:amd64', installed: true, catalogName: 'firefox', icon: 'https://example.org/firefox.png',
+      name: 'firefox:amd64', installed: true, aoskaManageable: true, catalogName: 'firefox', icon: 'https://example.org/firefox.png',
     }] }));
     assert.equal((await validCatalog.listCatalogInstalled()).packages[0].name, 'firefox:amd64');
   }
@@ -282,6 +282,37 @@ async function runFrontendTests(outDir) {
 
   const pm = createStubPackageManager();
 
+  for (const action of ['planInstall', 'startInstall', 'planRemove', 'startRemove', 'planUpdate', 'startUpdate']) {
+    await assert.rejects(pm[action](['glibc']));
+  }
+  await assert.rejects(pm.planUpdate([]));
+  await assert.rejects(pm.startUpdate([]));
+  await assert.rejects(pm.planUpdate(['firefox'], true));
+  await assert.rejects(pm.startUpdate(['firefox'], true));
+  assert.ok((await pm.planUpdate([], true)).install.some(pkg => pkg.name === 'glibc'));
+  const updateCalls = [];
+  const updateAdapter = createTauriPackageManager(async (command, args) => {
+    updateCalls.push({ command, args });
+    return { id: 'full-update', operation: 'update', packages: [], install: [], remove: [] };
+  });
+  await updateAdapter.planUpdate([], true);
+  await updateAdapter.startUpdate([], true);
+  assert.ok(updateCalls.every(call => call.args.fullUpgrade === true));
+  const countBeforeInvalid = updateCalls.length;
+  await assert.rejects(updateAdapter.planUpdate([]));
+  await assert.rejects(updateAdapter.startUpdate([]));
+  await assert.rejects(updateAdapter.planUpdate(['firefox'], true));
+  await assert.rejects(updateAdapter.startUpdate(['firefox'], true));
+  assert.equal(updateCalls.length, countBeforeInvalid);
+  const defaultReadonly = await createTauriPackageManager(async () => ({ packages: [{ name: 'system', installed: true, upgradable: true }] })).packageState('system');
+  assert.equal(defaultReadonly.aoskaManageable, false);
+  assert.equal(defaultReadonly.isSystem, true);
+  assert.equal(defaultReadonly.action.primary, 'none');
+  assert.deepEqual(defaultReadonly.action.secondary, []);
+  const manual = await createTauriPackageManager(async () => ({ packages: [{ name: 'manual', aoskaManageable: true, requiresManualAction: true }] })).packageState('manual');
+  assert.equal(manual.action.primary, 'manual');
+  assert.deepEqual(selectedPackageNames([{ name: 'system', aoskaManageable: true, isSystem: true }], new Set(['system'])), []);
+
   const capabilities = await pm.capabilities();
   assert.equal(capabilities.kind, 'stub');
   assert.ok(capabilities.capabilities.includes('stub.backend.v1'));
@@ -291,39 +322,38 @@ async function runFrontendTests(outDir) {
   const updates = await pm.listUpdates();
   const summary = await pm.updateSummary();
   assert.equal(summary.total, updates.packages.length);
-  assert.equal(summary.security, 1);
+  assert.equal(summary.security, 0);
   assert.equal(summary.securityClassificationAvailable, true);
 
-  const wechat = await pm.packageState('wechat');
-  assert.equal(wechat.name, 'wechat');
-  assert.equal(wechat.installed, true);
-  assert.equal(wechat.upgradable, true);
-  assert.equal(wechat.action.primary, 'update');
+  const installedFirefox = await pm.packageState('firefox');
+  assert.equal(installedFirefox.name, 'firefox');
+  assert.equal(installedFirefox.installed, true);
+  assert.equal(installedFirefox.upgradable, true);
+  assert.equal(installedFirefox.action.primary, 'update');
 
-  const sample = await pm.packageState('sample-app');
-  assert.equal(sample.catalogName, 'sample-repository-app');
+  const sample = await pm.packageState('gimp');
+  assert.equal(sample.catalogName, 'gimp');
   assert.equal(sample.action.primary, 'install');
-  assert.deepEqual((await pm.planInstall(['sample-app'])).packages, ['sample-app']);
+  assert.deepEqual((await pm.planInstall(['gimp'])).packages, ['gimp']);
 
-  const firefox = await pm.packageState('firefox');
-  assert.equal(firefox.name, 'firefox');
-  assert.equal(firefox.installed, false);
-  assert.equal(firefox.action.primary, 'install');
+  const vlc = await pm.packageState('vlc');
+  assert.equal(vlc.name, 'vlc');
+  assert.equal(vlc.installed, false);
+  assert.equal(vlc.action.primary, 'install');
   assert.equal(actionLabel('install', 'zh'), '安装');
   assert.equal(actionLabel('remove', 'zh'), '卸载');
   assert.equal(isDestructiveAction('remove'), true);
   assert.equal(operationHeading('install', 'running', 'zh'), '正在安装');
 
-  const installStart = await pm.startInstall(['firefox']);
+  const installStart = await pm.startInstall(['vlc']);
   assert.match(installStart.id, /^aoska-stub-install-/);
 
   const storage = await pm.storageSummary();
-  assert.ok(storage.totalUsedBytes > 0);
-  assert.ok(storage.segments.some((segment) => segment.id === 'aoska'));
+  assert.equal(storage, null);
 
-  const selection = new Set(['wechat']);
-  assert.deepEqual(selectedPackageNames(updates.packages, selection), ['wechat']);
-  assert.deepEqual(batchActionState('update', updates.packages, new Set()), { enabled: true, count: updates.packages.length });
+  const selection = new Set(['firefox']);
+  assert.deepEqual(selectedPackageNames(updates.packages, selection), ['firefox']);
+  assert.deepEqual(batchActionState('update', updates.packages, new Set()), { enabled: true, count: 1 });
   assert.deepEqual(batchActionState('remove', updates.packages, new Set()), { enabled: false, count: 0 });
   assert.deepEqual(batchActionState('update', [], new Set()), { enabled: false, count: 0 });
   assert.deepEqual(batchActionState('update', updates.packages, selection), { enabled: true, count: 1 });
@@ -334,10 +364,10 @@ async function runFrontendTests(outDir) {
   assert.deepEqual(searchCatalogPackages(catalogIndex, '聊天').map((pkg) => pkg.name), ['wechat']);
   assert.deepEqual(searchCatalogPackages(catalogIndex, 'not-present').map((pkg) => pkg.name), []);
 
-  const updateStart = await pm.startUpdate(['wechat']);
+  const updateStart = await pm.startUpdate(['firefox']);
   assert.match(updateStart.id, /^aoska-stub-update-/);
   const updateLogs = await pm.operationLogs(updateStart.id);
-  assert.ok(updateLogs.lines.some((line) => line.includes('wechat')));
+  assert.ok(updateLogs.lines.some((line) => line.includes('firefox')));
   const updateCancel = await pm.cancelOperation(updateStart.id);
   assert.ok(['already_terminal', 'cancelled'].includes(updateCancel.state));
 
@@ -350,7 +380,7 @@ async function runFrontendTests(outDir) {
   await launchDesktopApplication('editor-suite', false, async (...args) => { launchCalls.push(args); }, 'editor-gui');
   assert.deepEqual(launchCalls.at(-1), ['app_launch', {catalogName:'editor-suite', packageName:'editor-gui'}]);
   await assert.rejects(launchDesktopApplication('firefox', true, async () => { throw new Error('must not invoke'); }), /浏览器预览/);
-  const catalogPm = { ...pm, capabilities: async () => ({kind:'tauri',capabilities:['query.catalog-installed.v1']}), listInstalled: async () => { throw new Error('must not enumerate system'); }, listCatalogInstalled: async () => ({packages:[{name:'firefox:amd64',installed:true},{name:'firefox:amd64',installed:true},{name:'absent',installed:false}]}) };
+  const catalogPm = { ...pm, capabilities: async () => ({kind:'tauri',capabilities:['query.catalog-installed.v1']}), listInstalled: async () => { throw new Error('must not enumerate system'); }, listCatalogInstalled: async () => ({packages:[{name:'firefox:amd64',installed:true,aoskaManageable:true},{name:'firefox:amd64',installed:true,aoskaManageable:true},{name:'absent',installed:false}]}) };
   const catalogInventory = await loadPackageInventory(catalogPm);
   assert.equal(catalogInventory.installedScope, 'catalog');
   assert.equal(catalogInventory.installed.length, 1);
@@ -368,7 +398,7 @@ async function runFrontendTests(outDir) {
     });
     assert.equal(systemCalls, 1);
     assert.equal(systemInventory.installedScope, 'system');
-    assert.deepEqual(systemInventory.installed.map(pkg => pkg.name), ['system-tool']);
+    assert.deepEqual(systemInventory.installed.map(pkg => pkg.name), []);
     assert.equal(systemInventory.installedError, undefined);
   }
   await fallsBackToSystemInventoryOnlyWhenAdvertised();
@@ -377,27 +407,27 @@ async function runFrontendTests(outDir) {
   let clock = Date.parse('2026-11-19T00:00:00Z');
   const mock = createStubPackageManager({ now: () => clock, durationMs: 1000 });
   const catalogNames = async () => (await loadPackageInventory(mock)).installed.map(pkg => pkg.name);
-  const remove = await mock.startRemove(['steam']);
-  assert.equal((await mock.operationStatus(remove.id)).state, 'running');
-  assert.ok((await catalogNames()).includes('steam'));
-  clock += 1000;
-  assert.equal((await mock.operationStatus(remove.id)).state, 'succeeded');
-  assert.ok(!(await catalogNames()).includes('steam'));
-  const install = await mock.startInstall(['steam']);
-  clock += 1000;
-  assert.equal((await mock.operationStatus(install.id)).state, 'succeeded');
-  assert.equal((await mock.packageState('steam')).action.primary, 'open');
-  const cancelled = await mock.startUpdate(['wechat']);
+  const cancelled = await mock.startUpdate(['firefox']);
   await mock.cancelOperation(cancelled.id);
   clock += 1000;
   assert.equal((await mock.operationStatus(cancelled.id)).state, 'cancelled');
-  assert.equal((await mock.updateSummary()).security, 1);
-  const upgrade = await mock.startUpdate(['wechat']);
+  assert.equal((await mock.updateSummary()).important, 1);
+  const upgrade = await mock.startUpdate(['firefox']);
   clock += 1000;
   assert.equal((await mock.operationStatus(upgrade.id)).state, 'succeeded');
-  assert.equal((await mock.packageState('wechat')).currentVersion, '4.0.1.12');
+  assert.equal((await mock.packageState('firefox')).currentVersion, '161.0');
   assert.deepEqual(await mock.tumUpdates(), []);
-  assert.equal((await createStubPackageManager().updateSummary()).security, 1);
+  assert.equal((await createStubPackageManager().updateSummary()).important, 1);
+  const remove = await mock.startRemove(['firefox']);
+  assert.equal((await mock.operationStatus(remove.id)).state, 'running');
+  assert.ok((await catalogNames()).includes('firefox'));
+  clock += 1000;
+  assert.equal((await mock.operationStatus(remove.id)).state, 'succeeded');
+  assert.ok(!(await catalogNames()).includes('firefox'));
+  const install = await mock.startInstall(['firefox']);
+  clock += 1000;
+  assert.equal((await mock.operationStatus(install.id)).state, 'succeeded');
+  assert.equal((await mock.packageState('firefox')).action.primary, 'remove');
   const refresh = await mock.startRefresh();
   clock += 1000;
   assert.equal((await mock.operationStatus(refresh.id)).state, 'succeeded');
@@ -417,6 +447,7 @@ async function runTests(suite = 'core') {
       await runFrontendTests(outDir);
       await require('./test-asmr.cjs').runCatalogTests(outDir);
       await require('./test-tum.cjs').runTumTests(outDir);
+      await require('./test-demo.cjs').runDemoTests(outDir);
     }
     await require('./test-update-activity.cjs').runUpdateActivityTests(outDir);
   } finally {

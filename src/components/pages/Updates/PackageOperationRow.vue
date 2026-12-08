@@ -1,7 +1,7 @@
 <template>
   <article class="package-row" :class="{ selected, unselectable: !selectable }">
     <input
-      v-if="selectable !== false"
+      v-if="selectable !== false && pkg.aoskaManageable && !pkg.isSystem"
       class="checkbox"
       type="checkbox"
       :checked="selected"
@@ -12,7 +12,7 @@
     <img v-if="pkg.icon" class="icon" :src="pkg.icon" alt="" />
     <div v-else class="icon" aria-hidden="true"><Package :size="24" /></div>
     <div class="main">
-      <RouterLink v-if="pkg.catalogName" class="name" :to="`/app/${encodeURIComponent(pkg.catalogName)}`">{{ pkg.displayName }}</RouterLink><div v-else class="name">{{ pkg.displayName }}</div>
+      <RouterLink v-if="pkg.aoskaManageable && !pkg.isSystem && pkg.catalogName" class="name" :to="`/app/${encodeURIComponent(pkg.catalogName)}`">{{ pkg.displayName }}</RouterLink><div v-else class="name">{{ pkg.displayName }}</div>
       <div class="versions">
         <template v-if="pkg.currentVersion && pkg.newVersion">
           {{ pkg.currentVersion }} → {{ pkg.newVersion }}
@@ -26,7 +26,7 @@
       </div>
     </div>
     <div class="size">{{ size }}</div>
-    <div class="row-actions">
+    <div v-if="pkg.aoskaManageable && !pkg.isSystem" class="row-actions">
       <button v-if="pkg.upgradable && canUpdate" :disabled="disabled" type="button" class="link update" @click="$emit('action', 'update', pkg.name)">
         {{ localeZh ? '更新' : 'Update' }}
       </button>

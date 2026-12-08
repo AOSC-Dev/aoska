@@ -26,10 +26,7 @@
 
     <section class="management-card">
       <header class="management-header">
-        <div>
-          <h1>{{ $t('updates.managementTitle') }}</h1>
-          <p v-if="activeTab === 'installed' && installedScope === 'catalog'" class="intro">{{ $t('updates.catalogScope') }}</p>
-        </div>
+        <h1>{{ $t('updates.managementTitle') }}</h1>
         <button class="refresh" type="button" :disabled="loading || operationBusy || (!errorMessage && !canRefresh)" @click="errorMessage ? loadPackageState() : refresh()">
           {{ $t('updates.refresh') }}
         </button>
@@ -70,7 +67,7 @@
             :disabled="loading || !!errorMessage || !updates.length || operationBusy || !canUpdateAll"
             @click="runBatchUpdate"
           >
-            {{ $t('updates.updateAll') }} ({{ updates.length }})
+            {{ $t('updates.fullUpgrade') }} ({{ updates.length }})
           </button>
           <button
             v-else
@@ -93,6 +90,22 @@
         {{ activeTab === 'updates' ? $t('updates.noUpdates') : $t('updates.noInstalled') }}
       </div>
       <div v-else-if="activeTab === 'updates'" class="package-list update-groups">
+        <section v-if="systemUpdates.length || systemTopics.length" class="system-group" aria-labelledby="system-heading">
+          <header class="group-header">
+            <h2 id="system-heading">{{ $t('updates.systemSoftware') }} ({{ systemUpdates.length }})</h2>
+          </header>
+          <p class="classification-notice">{{ $t('updates.systemReadOnly') }}</p>
+          <UpdateItem
+            v-for="group in systemTopics" :key="group.topic.manifest_name"
+            :topic="group.topic" :packages="group.packages" read-only />
+          <details v-if="systemUpdates.length">
+            <summary>{{ $t('updates.systemCandidates', { count: systemUpdates.length }) }}</summary>
+            <PackageOperationRow
+              v-for="pkg in systemUpdates" :key="pkg.name" :pkg="pkg"
+              :selected="false" :disabled="true" :selectable="false"
+              :can-update="false" :can-remove="false" />
+          </details>
+        </section>
         <p v-if="!tumClassificationAvailable" class="classification-notice" role="status">
           {{ $t('updates.classificationUnknown') }}
         </p>
@@ -101,7 +114,7 @@
             <h2 id="important-heading">{{ $t('updates.important') }}<span v-if="tumClassificationAvailable"> ({{ grouped.important.length }})</span></h2>
             <button
               class="primary" type="button" :disabled="operationBusy || !canUpdateSelected || grouped.unresolved || !grouped.important.length"
-              @click="startOperation('update', grouped.important.map(pkg => pkg.name))">{{ $t('updates.updateImportant') }}</button>
+              @click="startOperation('update', grouped.important.map(pkg => pkg.name))">{{ $t('updates.updateImportantApps') }}</button>
           </header>
           <UpdateItem
             v-for="group in grouped.groups" :key="group.topic.manifest_name"
@@ -175,7 +188,13 @@ const summary = ref<PmUpdateSummary | null>(null);
 const updates = ref<PmPackageRecord[]>([]);
 const tum = ref<PmTumUpdateInfo[]>([]);
 const tumClassificationAvailable = ref(false);
-const grouped = computed(() => groupUpdates(updates.value, tum.value));
+const applicationUpdates = computed(() => updates.value.filter(pkg => pkg.aoskaManageable && !pkg.isSystem));
+const systemUpdates = computed(() => updates.value.filter(pkg => !pkg.aoskaManageable || pkg.isSystem));
+const applicationTopics = computed(() => tum.value.filter(topic => !topic.unresolved &&
+  topic.package_names.every(name => applicationUpdates.value.some(pkg => pkg.name === name))));
+const grouped = computed(() => groupUpdates(applicationUpdates.value, applicationTopics.value));
+const systemTopics = computed(() => groupUpdates(updates.value,
+  tum.value.filter(topic => !applicationTopics.value.includes(topic))).groups);
 const installed = ref<PmPackageRecord[]>([]);
 const storage = ref<PmStorageSummary | null>(null);
 const selectedUpdates = ref<Set<string>>(new Set());
@@ -233,13 +252,13 @@ async function handleSummaryAction(intent?: 'refresh' | 'update' | 'retry') {
   if (intent === 'retry') { await loadPackageState(); return; }
   if (intent === 'refresh') { await refresh(); return; }
   if (errorMessage.value) { await loadPackageState(); return; }
-  if (summary.value?.total) await startOperation('update', []);
+  if (summary.value?.total) await startOperation('update', [], true);
   else await refresh();
 }
 
 async function runBatchUpdate() {
   if (!updates.value.length) return;
-  await startOperation('update', []);
+  await startOperation('update', [], true);
 }
 
 async function runOrdinaryUpdate() {
@@ -256,8 +275,9 @@ async function runBatchRemove() {
 
 async function handleRowAction(operation: RowOperation, name: string) {
   actionError.value = '';
+  const pkg = visiblePackages.value.find(pkg => pkg.name === name);
+  if (!pkg?.aoskaManageable || pkg.isSystem) return;
   if (operation === 'open') {
-    const pkg = visiblePackages.value.find(pkg => pkg.name === name);
     if (!pkg?.catalogName) return;
     try { await launchCatalogApp(pkg.catalogName, pkg.name); } catch (error) { actionError.value = String(error); }
     return;
@@ -265,10 +285,11 @@ async function handleRowAction(operation: RowOperation, name: string) {
   await startOperation(operation, [name]);
 }
 
-async function startOperation(operation: Extract<PackageOperationKind, 'update' | 'remove'>, packages: string[]) {
-  const capability = operation === 'remove' ? 'remove' : packages.length ? 'upgrade.selected' : 'upgrade';
+async function startOperation(operation: Extract<PackageOperationKind, 'update' | 'remove'>, packages: string[], fullUpgrade = false) {
+  if (!fullUpgrade && !packages.length) return;
+  const capability = operation === 'remove' ? 'remove' : fullUpgrade ? 'upgrade' : 'upgrade.selected';
   if (!supports(`run.${capability}.v1`) || !supports(`plan.${capability}.v1`)) return;
-  await prepare(operation, packages);
+  await prepare(operation, packages, fullUpgrade);
 }
 </script>
 
@@ -320,12 +341,6 @@ h1 {
   margin: 0;
   font-size: 32px;
   line-height: 1.15;
-}
-
-.intro {
-  margin: 8px 0 0;
-  color: var(--color-text-muted);
-  font-size: 15px;
 }
 
 .refresh,
@@ -446,7 +461,10 @@ h1 {
 .group-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0 12px; }
 .group-header h2 { font-size: 24px; font-weight: 500; }
 .group-header button { padding: 0 12px; }
-.important-group { display: grid; gap: 12px; }
+.important-group, .system-group { display: grid; gap: 12px; }
 .classification-notice { color: var(--color-text-muted); margin-bottom: 12px; }
 .ordinary-group { margin-top: 24px; }
+.system-group .group-header { margin: 0; }
+.system-group .classification-notice { margin: 0; }
+.system-group summary { cursor: pointer; padding: 8px 0; }
 </style>

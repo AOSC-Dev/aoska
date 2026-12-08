@@ -90,6 +90,29 @@ also use that stub by setting `VITE_AOSKA_PM_BACKEND=stub` at build time.
 
 ## Checks and builds
 
+### Demo
+
+The demo catalog and package state share `src/fixtures/demo.json`. Build and
+serve the catalog:
+
+```sh
+catalog_dir=$(mktemp -d)
+node scripts/build-demo.cjs "$catalog_dir/v1"
+python3 scripts/serve-asmr.py "$catalog_dir/v1"
+```
+
+In another terminal, start the browser preview:
+
+```sh
+VITE_AOSKA_PM_BACKEND=stub VITE_AOSKA_ASMR_URL=http://127.0.0.1:8765/ pnpm dev
+```
+
+The fixture covers application installation and updates, system dependencies,
+and full upgrades. It does not launch applications or report disk usage totals.
+Package changes stay in memory and reset when the preview restarts.
+
+### Verification
+
 ```sh
 pnpm run test:core
 pnpm exec eslint src

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test:frontend:stub": "node scripts/test-frontend-stub.cjs",
-    "test:core": "node scripts/test-frontend-stub.cjs"
+    "test:core": "node scripts/test-frontend-stub.cjs",
+    "demo:catalog": "node scripts/build-demo.cjs"
   },
   "dependencies": {
     "@lucide/vue": "1.86.0",

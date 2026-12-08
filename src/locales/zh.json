@@ -49,24 +49,28 @@
     "installed": "已安装",
     "updateAll": "更新全部",
     "stateUnavailable": "软件包状态暂不可用，请重试。",
-    "updateSelected": "更新选中",
-    "removeSelected": "卸载选中",
+    "updateSelected": "更新所选",
+    "removeSelected": "卸载所选",
     "loading": "正在读取软件包状态…",
     "noUpdates": "暂无可用更新。",
     "noInstalled": "没有可由 Aoska 管理的已安装软件。",
-    "catalogInstalled": "目录内已安装应用",
-    "catalogScope": "仅显示软件中心目录中的已安装应用",
+    "catalogInstalled": "已安装应用",
     "important": "重要更新",
     "ordinary": "普通更新",
-    "unclassified": "其他更新（分类未确认）",
-    "classificationUnknown": "重要更新分类暂不可用，其他更新的分类尚未确认。",
+    "unclassified": "其他更新",
+    "classificationUnknown": "暂时无法区分重要更新。",
     "updateImportant": "更新全部重要更新",
-    "updateOrdinary": "更新全部普通更新",
+    "updateOrdinary": "更新这些应用",
     "updateListed": "更新此列表",
     "updateTopic": "更新此主题",
     "securityUpdate": "安全更新",
     "packageCount": "涉及 {count} 个可更新软件包",
-    "unresolvedTopic": "此主题的完整软件包清单暂不可用。请使用页面顶部“更新全部”查看完整事务计划。"
+    "unresolvedTopic": "此更新组信息不完整，请升级整个系统。",
+    "fullUpgrade": "升级整个系统",
+    "systemSoftware": "系统软件",
+    "systemReadOnly": "系统软件随整机升级或应用依赖一并更新。",
+    "systemCandidates": "软件包列表",
+    "updateImportantApps": "更新这些应用"
   },
   "appBanner": {
     "install": "安装"
@@ -80,7 +84,8 @@
     "searchResults": "搜索结果",
     "resultCount": "{count} 个结果",
     "emptySearch": "没有找到匹配的软件包。",
-    "emptyCatalog": "暂无可显示的软件包。"
+    "emptyCatalog": "暂无可显示的软件包。",
+    "systemPackage": "系统软件"
   },
   "detail": {
     "retryCatalog": "重试目录",
@@ -123,7 +128,6 @@
       "third-party": "第三方"
     },
     "source": "来源",
-    "missingScreenshots": "此应用尚未提供截图。",
     "downloadNotice": "此应用需要前往上游页面下载并按说明手动安装。",
     "sources": {
       "aosc-repository": "安同 OS 软件仓库",
@@ -169,7 +173,8 @@
     },
     "previousScreenshot": "上一张截图",
     "nextScreenshot": "下一张截图",
-    "selectScreenshot": "查看第 {number} 张截图"
+    "selectScreenshot": "查看第 {number} 张截图",
+    "systemReadOnly": "系统软件不提供单独操作，请升级整个系统。"
   },
   "tags": {
     "unofficial": {

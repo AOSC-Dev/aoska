@@ -14,18 +14,21 @@
         </li>
       </ul>
     </details>
-    <button type="button" :disabled="disabled || topic.unresolved || !packages.length" @click="$emit('update', packages.map(pkg => pkg.name))">
+    <button v-if="!systemTopic" type="button" :disabled="disabled || topic.unresolved || !packages.length" @click="$emit('update', packages.map(pkg => pkg.name))">
       {{ $t('updates.updateTopic') }}
     </button>
   </article>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { PmPackageRecord, PmTumUpdateInfo } from '../../../types/pm';
 import { localizedTumText } from '../../../utils/tumUpdates';
 
-defineProps<{ topic: PmTumUpdateInfo; packages: PmPackageRecord[]; disabled?: boolean }>();
+const props = defineProps<{ topic: PmTumUpdateInfo; packages: PmPackageRecord[]; disabled?: boolean; readOnly?: boolean }>();
+const systemTopic = computed(() => props.readOnly || props.packages.some(pkg => !pkg.aoskaManageable || pkg.isSystem)
+  || props.topic.package_names.some(name => !props.packages.some(pkg => pkg.name === name)));
 defineEmits<{ update: [packages: string[]] }>();
 const { locale } = useI18n();
 </script>

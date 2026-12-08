@@ -54,19 +54,23 @@
     "loading": "Reading package state…",
     "noUpdates": "No updates are available.",
     "noInstalled": "No Aoska-manageable installed apps.",
-    "catalogInstalled": "Installed catalog apps",
-    "catalogScope": "Installed apps included in the software center catalog",
+    "catalogInstalled": "Installed apps",
     "important": "Important updates",
     "ordinary": "Regular updates",
-    "unclassified": "Other updates (classification unknown)",
-    "classificationUnknown": "Important-update classification is unavailable. The other updates are not yet classified.",
+    "unclassified": "Other updates",
+    "classificationUnknown": "Important updates cannot be identified right now.",
     "updateImportant": "Update all important",
-    "updateOrdinary": "Update all regular",
+    "updateOrdinary": "Update these apps",
     "updateListed": "Update this list",
     "updateTopic": "Update this topic",
     "securityUpdate": "Security update",
     "packageCount": "{count} upgradable packages",
-    "unresolvedTopic": "The complete package list for this topic is unavailable. Use Update all at the top to review the full transaction plan."
+    "unresolvedTopic": "This update group is incomplete. Upgrade the entire system.",
+    "fullUpgrade": "Upgrade the entire system",
+    "systemSoftware": "System software",
+    "systemReadOnly": "System software is updated with the entire system or as an application dependency.",
+    "systemCandidates": "Package list",
+    "updateImportantApps": "Update these apps"
   },
   "appBanner": {
     "install": "install"
@@ -80,7 +84,8 @@
     "searchResults": "Search results",
     "resultCount": "{count} results",
     "emptySearch": "No matching packages found.",
-    "emptyCatalog": "No packages to show."
+    "emptyCatalog": "No packages to show.",
+    "systemPackage": "System software"
   },
   "detail": {
     "retryCatalog": "Retry catalog",
@@ -123,7 +128,6 @@
       "third-party": "Third party"
     },
     "source": "Source",
-    "missingScreenshots": "Screenshots have not been provided for this app.",
     "downloadNotice": "Visit the upstream download page and follow its instructions to install this app manually.",
     "sources": {
       "aosc-repository": "AOSC OS repository",
@@ -169,7 +173,8 @@
     },
     "previousScreenshot": "Previous screenshot",
     "nextScreenshot": "Next screenshot",
-    "selectScreenshot": "View screenshot {number}"
+    "selectScreenshot": "View screenshot {number}",
+    "systemReadOnly": "System software has no individual actions. Upgrade the entire system."
   },
   "tags": {
     "unofficial": {

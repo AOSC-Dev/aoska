@@ -10,7 +10,7 @@ async function loadInstalledApps(pm: PackageManagerClient, scope: InstalledScope
   if (scope === 'unavailable') return { installed: [] };
   try {
     const list = scope === 'catalog' ? await pm.listCatalogInstalled() : await pm.listInstalled();
-    const unique = new Map(list.packages.filter(pkg => pkg.installed).map(pkg => [pkg.name, pkg]));
+    const unique = new Map(list.packages.filter(pkg => pkg.installed && pkg.aoskaManageable && !pkg.isSystem).map(pkg => [pkg.name, pkg]));
     return { installed: [...unique.values()] };
   } catch (error) {
     // Updates remain usable while the installed tab displays the query error.
@@ -90,14 +90,18 @@ export interface PackageOperationFlowState {
 
 export function createPackageOperationFlow(pm: PackageManagerClient, state: PackageOperationFlowState, onFinished: () => Promise<void>) {
   const locked = () => state.busy || state.submitting;
-  async function prepare(operation: Exclude<PackageOperationKind, 'refresh'>, packages: string[]) {
+  async function prepare(operation: Exclude<PackageOperationKind, 'refresh'>, packages: string[], fullUpgrade = false) {
     if (locked()) return;
     state.error = '';
     state.plan = null;
     state.submitting = true;
     try {
+      if (fullUpgrade ? operation !== 'update' || packages.length !== 0 : packages.length === 0) {
+        throw new Error('Choose applications or explicitly request a full system upgrade');
+      }
       state.plan = await (operation === 'install' ? pm.planInstall(packages)
-        : operation === 'remove' ? pm.planRemove(packages) : pm.planUpdate(packages));
+        : operation === 'remove' ? pm.planRemove(packages) : pm.planUpdate(packages, fullUpgrade));
+      state.plan.fullUpgrade = fullUpgrade;
     } catch (cause) {
       state.error = String(cause);
     } finally {
@@ -111,7 +115,7 @@ export function createPackageOperationFlow(pm: PackageManagerClient, state: Pack
     state.error = '';
     try {
       state.activeOperation = await (selected.operation === 'install' ? pm.startInstall(selected.packages)
-        : selected.operation === 'remove' ? pm.startRemove(selected.packages) : pm.startUpdate(selected.packages));
+        : selected.operation === 'remove' ? pm.startRemove(selected.packages) : pm.startUpdate(selected.packages, selected.fullUpgrade === true));
       state.busy = true;
       state.plan = null;
     } catch (cause) {

@@ -151,6 +151,14 @@ impl AmoBackend {
         Ok(summary_from_transaction(&self.updates_transaction().await?))
     }
 
+    pub async fn update_summary_with_packages(&self) -> Result<(PmUpdateSummary, Vec<PmPackage>)> {
+        let transaction = self.updates_transaction().await?;
+        Ok((
+            summary_from_transaction(&transaction),
+            updates_from_transaction(&transaction),
+        ))
+    }
+
     pub async fn tum_updates(&self) -> Result<Vec<TumUpdateInfo>> {
         let transaction = self.updates_transaction().await?;
         let updates = updates_from_transaction(&transaction);
@@ -373,6 +381,8 @@ fn package_from_search(name: &str, results: &[SearchResult]) -> PmPackage {
         upgradable: found.is_some_and(|pkg| pkg.status == SearchStatus::Upgrade),
         openable: false,
         aoska_manageable: found.is_some(),
+        is_system: true,
+        catalog_name: None,
         requires_manual_action: found.is_none(),
         current_version: found.and_then(|pkg| pkg.old_version.clone()),
         new_version: found.map(|pkg| pkg.new_version.clone()),
@@ -425,6 +435,8 @@ fn updates_from_transaction(transaction: &Transaction) -> Vec<PmPackage> {
             upgradable: true,
             openable: false,
             aoska_manageable: true,
+            is_system: true,
+            catalog_name: None,
             requires_manual_action: false,
             current_version: pkg.old_version.clone(),
             new_version: Some(pkg.new_version.clone()),

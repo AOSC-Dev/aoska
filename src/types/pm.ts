@@ -144,6 +144,7 @@ export interface PmPlanPackage {
 
 export interface PmOperationPlan {
   operation: Exclude<PackageOperationKind, 'refresh'>;
+  fullUpgrade?: boolean;
   packages: string[];
   install: PmPlanPackage[];
   remove: PmPlanPackage[];
@@ -160,10 +161,10 @@ export interface PackageManagerClient {
   packageState(name: string): Promise<PmPackageState>;
   tumUpdates(): Promise<PmTumUpdateInfo[] | null>;
   storageSummary(): Promise<PmStorageSummary | null>;
-  planUpdate(packages: string[]): Promise<PmOperationPlan>;
+  planUpdate(packages: string[], fullUpgrade?: boolean): Promise<PmOperationPlan>;
   planInstall(packages: string[]): Promise<PmOperationPlan>;
   planRemove(packages: string[]): Promise<PmOperationPlan>;
-  startUpdate(packages: string[]): Promise<PmOperationStart>;
+  startUpdate(packages: string[], fullUpgrade?: boolean): Promise<PmOperationStart>;
   startInstall(packages: string[]): Promise<PmOperationStart>;
   startRemove(packages: string[]): Promise<PmOperationStart>;
   startRefresh(): Promise<PmOperationStart>;

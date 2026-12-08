@@ -4,7 +4,10 @@ use crate::common::{
         PmCapabilities, PmOperationLogs, PmOperationStart, PmOperationStatus, PmPackageList,
         PmPlan, PmUpdateSummary, TumUpdateInfo,
     },
-    catalog::{installed_entries, repository_entries, CatalogEntry, CatalogIndex},
+    catalog::{
+        classify_packages, installed_entries, repository_entries, validate_targets, CatalogEntry,
+        CatalogIndex,
+    },
     config::{CatalogPreferences, CatalogSelection, CatalogSettings},
     desktop,
     utils::fetch_data,
@@ -30,6 +33,7 @@ impl AppState {
 struct RepositoryDetail {
     schema_version: u32,
     id: String,
+    entry_type: Option<String>,
     installers: Vec<Installer>,
 }
 
@@ -54,7 +58,10 @@ impl AppState {
         for id in index.mixed_ids() {
             let detail: RepositoryDetail =
                 fetch_data(&self.client, &base_url, &format!("apps/{id}.json")).await?;
-            if detail.id != id || detail.schema_version != 1 {
+            if detail.id != id
+                || detail.schema_version != 1
+                || detail.entry_type.as_deref() != Some("application")
+            {
                 bail!("Invalid ASMR detail for {id}");
             }
             let names = detail
@@ -67,6 +74,32 @@ impl AppState {
             index.set_repository_refs(&id, names);
         }
         Ok((base_url, repository_entries(index)))
+    }
+
+    async fn validate_targets(
+        &self,
+        operation: &str,
+        packages: &[String],
+        full_upgrade: bool,
+    ) -> Result<()> {
+        if full_upgrade {
+            return validate_targets(&[], operation, packages, true);
+        }
+        let (_, entries) = self.catalog_entries().await?;
+        validate_targets(&entries, operation, packages, false)
+    }
+
+    async fn classify(&self, packages: &mut [crate::common::amo_types::PmPackage]) {
+        let entries = match self.catalog_entries().await {
+            Ok((_, entries)) => entries,
+            Err(error) => {
+                eprintln!(
+                    "Application classification unavailable; keeping packages read-only: {error:#}"
+                );
+                Vec::new()
+            }
+        };
+        classify_packages(&entries, packages);
     }
 }
 
@@ -127,22 +160,30 @@ pub async fn pm_capabilities(
 
 #[tauri::command]
 pub async fn pm_list_updates(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
 ) -> Result<PmPackageList, String> {
-    backend
+    let mut result = backend
         .list_updates()
         .await
-        .map_err(|error| format!("{error:#}"))
+        .map_err(|error| format!("{error:#}"))?;
+    app.classify(&mut result.packages).await;
+    Ok(result)
 }
 
 #[tauri::command]
 pub async fn pm_update_summary(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
 ) -> Result<PmUpdateSummary, String> {
-    backend
-        .update_summary()
+    let (mut summary, mut packages) = backend
+        .update_summary_with_packages()
         .await
-        .map_err(|error| format!("{error:#}"))
+        .map_err(|error| format!("{error:#}"))?;
+    app.classify(&mut packages).await;
+    summary.software = packages.iter().filter(|pkg| pkg.aoska_manageable).count();
+    summary.system = packages.len() - summary.software;
+    Ok(summary)
 }
 
 #[tauri::command]
@@ -165,9 +206,14 @@ pub async fn pm_package_state(
         .package_state(&packages)
         .await
         .map_err(|error| format!("{error:#}"))?;
+    app.classify(&mut result.packages).await;
     if result.packages.iter().any(|pkg| pkg.installed) {
         if let Ok((_, entries)) = app.catalog_entries().await {
-            for package in result.packages.iter_mut().filter(|pkg| pkg.installed) {
+            for package in result
+                .packages
+                .iter_mut()
+                .filter(|pkg| pkg.installed && pkg.aoska_manageable)
+            {
                 let entry = entries
                     .iter()
                     .find(|app| app.package_refs.contains(&package.name));
@@ -197,7 +243,8 @@ pub async fn pm_list_catalog_installed(
             return Ok(serde_json::json!({"packages":[]}));
         }
         let names = crate::common::catalog::package_names(&entries);
-        let states = backend.package_state(&names).await?;
+        let mut states = backend.package_state(&names).await?;
+        classify_packages(&entries, &mut states.packages);
         let mut applications = installed_entries(entries, states.packages, &base_url)?;
         for application in &mut applications {
             match desktop::resolve(&application.package.name, application.desktop_id.as_deref()) {
@@ -271,9 +318,14 @@ pub fn pm_list_installed() -> Result<PmPackageList, String> {
 
 #[tauri::command]
 pub async fn pm_plan_update(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
+    full_upgrade: Option<bool>,
 ) -> Result<PmPlan, String> {
+    app.validate_targets("update", &packages, full_upgrade.unwrap_or(false))
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .plan("update", &packages)
         .await
@@ -282,9 +334,13 @@ pub async fn pm_plan_update(
 
 #[tauri::command]
 pub async fn pm_plan_install(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
 ) -> Result<PmPlan, String> {
+    app.validate_targets("install", &packages, false)
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .plan("install", &packages)
         .await
@@ -293,9 +349,13 @@ pub async fn pm_plan_install(
 
 #[tauri::command]
 pub async fn pm_plan_remove(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
 ) -> Result<PmPlan, String> {
+    app.validate_targets("remove", &packages, false)
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .plan("remove", &packages)
         .await
@@ -304,9 +364,14 @@ pub async fn pm_plan_remove(
 
 #[tauri::command]
 pub async fn pm_start_update(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
+    full_upgrade: Option<bool>,
 ) -> Result<PmOperationStart, String> {
+    app.validate_targets("update", &packages, full_upgrade.unwrap_or(false))
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .start("update", &packages)
         .await
@@ -315,9 +380,13 @@ pub async fn pm_start_update(
 
 #[tauri::command]
 pub async fn pm_start_install(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
 ) -> Result<PmOperationStart, String> {
+    app.validate_targets("install", &packages, false)
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .start("install", &packages)
         .await
@@ -326,9 +395,13 @@ pub async fn pm_start_install(
 
 #[tauri::command]
 pub async fn pm_start_remove(
+    app: tauri::State<'_, AppState>,
     backend: tauri::State<'_, AmoBackend>,
     packages: Vec<String>,
 ) -> Result<PmOperationStart, String> {
+    app.validate_targets("remove", &packages, false)
+        .await
+        .map_err(|error| format!("{error:#}"))?;
     backend
         .start("remove", &packages)
         .await

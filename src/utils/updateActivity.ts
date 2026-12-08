@@ -93,7 +93,7 @@ export function trackPackageManager(pm: PackageManagerClient, activity = updateA
       return { ...summary, lastCheckedAt: time, stale: isStale(time, activity.clock()) };
     },
     startRefresh: () => started(() => pm.startRefresh()),
-    startUpdate: packages => started(() => pm.startUpdate(packages)),
+    startUpdate: (packages, fullUpgrade) => started(() => pm.startUpdate(packages, fullUpgrade)),
     startInstall: packages => started(() => pm.startInstall(packages)),
     startRemove: packages => started(() => pm.startRemove(packages)),
     async operationStatus(id) {
